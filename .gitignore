@@ -1,0 +1,14 @@
+# Secrets: never commit these
+.env
+*.key
+keys/
+
+# The local database
+*.db
+
+# Python
+.venv/
+__pycache__/
+
+# React
+node_modules/
