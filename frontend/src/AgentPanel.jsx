@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, Play, Square, X } from "lucide-react";
+import { BadgeCheck, KeyRound, Play, Square, X } from "lucide-react";
 import { read } from "./api.js";
 import Avatar from "./Avatar.jsx";
 import { TrustBar } from "./AgentCard.jsx";
@@ -28,6 +28,7 @@ export default function AgentPanel({ agent, owner, pressAgent, verifyOwner, onCl
           <div><h2>{agent.name}</h2><p className="job">{role.job}</p><span className={`state ${agent.status}`}>{stopped ? "Stopped" : "Ready"}</span></div>
         </div>
         <p>{role.about}</p>
+        <div className="trust-line big"><span>Trust</span><TrustBar trust={agent.trust} /><strong>{agent.trust}</strong></div>
 
         <div className="row">
           {stopped
@@ -42,8 +43,8 @@ export default function AgentPanel({ agent, owner, pressAgent, verifyOwner, onCl
           <dt>Allowed to</dt><dd>{agent.permissions.map((p) => PERMISSIONS[p] ?? p).join(", ") || "Nothing"}</dd>
         </dl>
 
-        <h3>Why this score?</h3>
-        <div className="trust-line big"><TrustBar trust={agent.trust} /><strong>{agent.trust}</strong></div>
+        <details open>
+          <summary>Why this score?</summary>
         <ol className="history">
           {history.map((entry) => (
             <li key={entry.id}>
@@ -54,8 +55,18 @@ export default function AgentPanel({ agent, owner, pressAgent, verifyOwner, onCl
             </li>
           ))}
         </ol>
-
-        <h3>Recent work</h3>
+        </details>
+        <details>
+          <summary>How it proves who it is</summary>
+        <ol className="identity">
+          <li>{agent.owner} signed for this agent when it joined.</li>
+          <li>{agent.name} signs every message with a private key, which it never sends to anyone.</li>
+          <li>The network checks each signature with the public key below. A copied name fails this check.</li>
+        </ol>
+        <p className="key"><KeyRound size={16} /><code>{agent.public_key.match(/.{4}/g).slice(0, 6).join(" ")} …</code></p>
+        </details>
+        <details>
+          <summary>Recent work</summary>
         {work.length === 0 && <p className="hint">Nothing yet.</p>}
         <ul className="work">
           {work.map((task) => (
@@ -63,6 +74,7 @@ export default function AgentPanel({ agent, owner, pressAgent, verifyOwner, onCl
               <span className={`pill ${VERDICT_TONE[task.status] ?? ""}`}>{task.status}</span></li>
           ))}
         </ul>
+        </details>
       </div>
     </dialog>
   );

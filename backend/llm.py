@@ -38,6 +38,8 @@ def ask_ai(prompt):
             return json.loads(text[text.index("[") : text.rindex("]") + 1]), model
         except httpx2.HTTPStatusError as error:
             problems.append(f"{model}: error {error.response.status_code}")
+        except httpx2.TransportError:
+            problems.append(f"{model} could not be reached, so check the internet connection")
         except (httpx2.HTTPError, ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
             problems.append(f"{model}: {type(error).__name__}")
     raise AIError("; ".join(problems))

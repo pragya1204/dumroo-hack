@@ -68,5 +68,7 @@ def run_checks():
                    attack["status"] == "finished" and len(attack["report"]["steps"]) == 4)
         check("An attack can't join a conversation that doesn't exist",
               start_run({"kind": "bad_work", "conversation": 999}), 404)
+        check("A finished conversation is closed to new attacks",
+              start_run({"kind": "bad_work", "conversation": first}), 409)
         press("/agents/WriterBot/stop")
         check("A run needs all three agents", start_run({"kind": "quiz"}), 409)

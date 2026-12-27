@@ -1,5 +1,4 @@
-import "@fontsource-variable/bricolage-grotesque";
-import "@fontsource-variable/figtree";
+import "@fontsource-variable/inter";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import "./styles.css";

@@ -3,20 +3,23 @@
 import time
 
 from agents.agent import Agent, Refused
-from quiz_check import find_disagreement, find_quiz_problem, find_solution_problem
+from quiz_check import find_disagreement, find_quiz_problem, find_solution_problem, is_same
 from trust import TIME_LIMIT
+
+MOST_ROUNDS = 3  # the first quiz, then up to two rounds of replacements
 
 
 class Coordinator(Agent):
     def make_quiz(self, topic, count, level="class 8"):
         """Return a finished quiz, or None if no trustworthy one could be made."""
-        tried_writers = []
-        while True:
-            # 1. Hire a writer. Python proves whether the sums are right.
+        agreed, writers, tried_writers = [], [], []
+        for _ in range(MOST_ROUNDS):
+            # 1. Hire a writer for the questions we still need. Python proves whether the sums are right.
+            missing = count - len(agreed)
             writing = self.hire(
                 "write_quiz",
-                {"topic": topic, "count": count, "level": level},
-                find_problem=lambda result: find_quiz_problem(result, count),
+                {"topic": topic, "count": missing, "level": level, "avoid": [item["question"] for item in agreed]},
+                find_problem=lambda result: find_quiz_problem(result, missing),
                 already_tried=tried_writers,
             )
             if writing is None:
@@ -27,24 +30,32 @@ class Coordinator(Agent):
             checking = self.hire(
                 "check_quiz",
                 {"questions": [item["question"] for item in questions]},
-                find_problem=lambda result: find_solution_problem(result, count),
+                find_problem=lambda result: find_solution_problem(result, missing),
                 already_tried=[],
                 independent_of=[writing["worker"]],
             )
             if checking is None:
                 return None
 
-            # 3. Compare two sets of answers that were worked out separately.
-            disagreement = find_disagreement(questions, checking["result"]["answers"])
+            # 3. Keep only the questions where two separate answers match.
+            answers = checking["result"]["answers"]
+            matching = [item for item, answer in zip(questions, answers) if is_same(item["answer"], answer)]
+            agreed += matching
+            if matching and writing["worker"] not in writers:
+                writers.append(writing["worker"])
+            disagreement = find_disagreement(questions, answers)
             if disagreement is None:
                 self.review(writing, "approved", "Sums are correct and an independent checker agrees")
                 self.review(checking, "approved", "Answers match the writer's correct sums")
-                return {"questions": questions, "writer": writing["worker"], "checker": checking["worker"],
+                return {"questions": agreed, "writer": " and ".join(writers), "checker": checking["worker"],
                         "made_by": writing["result"].get("made_by")}
 
             # We can't prove which of them is wrong, so neither is approved.
             self.review(writing, "disputed", disagreement)
             self.review(checking, "disputed", disagreement)
+            if not writing["others"]:  # nobody else can write, so let the same writer replace its question
+                tried_writers.remove(writing["worker"])
+        return None
 
     def hire(self, skill, task_input, find_problem, already_tried, independent_of=()):
         """Try partners, best first, until one returns usable work.
@@ -70,7 +81,7 @@ class Coordinator(Agent):
             except Refused as error:  # for example, stopped a moment after we found it
                 self.say(f"Could not hire {worker}: {error}")
                 continue
-            task = {"id": task_id, "worker": worker, "result": self.wait_for_result(task_id)}
+            task = {"id": task_id, "worker": worker, "others": len(matches) - 1, "result": self.wait_for_result(task_id)}
             if task["result"] is None:
                 continue
             problem = find_problem(task["result"])

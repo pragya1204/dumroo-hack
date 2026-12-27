@@ -1,4 +1,3 @@
-import { BadgeCheck } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import { roleOf } from "./roles.js";
 
@@ -11,25 +10,18 @@ export function TrustBar({ trust }) {
 }
 
 // `agent` is missing until the agent has joined the network for the first time.
-export default function AgentCard({ name, agent, owners, onOpen }) {
+export default function AgentCard({ name, agent, onOpen }) {
   const role = roleOf(name);
   const stopped = agent?.status === "stopped";
-  const verified = owners.find((owner) => owner.name === agent?.owner)?.verified;
   return (
     <button className="agent-card" style={{ "--tone": role.tone }} onClick={() => onOpen(name)} disabled={!agent}>
-      <span className="card-top">
-        <Avatar name={name} size={64} stopped={stopped} />
-        {agent && <span className={`state ${agent.status}`}>{stopped ? "Stopped" : "Ready"}</span>}
-      </span>
+      <Avatar name={name} size={60} stopped={stopped} />
       <strong className="agent-name">{name}</strong>
-      <span className="job">{role.job}</span>
-      <span className="about">{role.about}</span>
-      {agent ? (
-        <span className="card-foot">
-          <span className="trust-line"><span>Trust</span><TrustBar trust={agent.trust} /><strong>{agent.trust}</strong></span>
-          <span className="owner">{verified && <BadgeCheck size={15} />}Owned by {agent.owner}{verified ? "" : ", not verified"}</span>
-        </span>
-      ) : <span className="card-foot">Joins when you start the first quiz</span>}
+      <span className="about">{role.short}</span>
+      <span className="card-foot">
+        {!agent ? "Joins with your first quiz" : stopped ? <span className="pill">Stopped</span>
+          : <><span>Trust</span><TrustBar trust={agent.trust} /><strong>{agent.trust}</strong></>}
+      </span>
     </button>
   );
 }

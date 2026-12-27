@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bot, House, ListChecks, PanelLeftClose, PanelLeftOpen, ShieldAlert } from "lucide-react";
 import { read, send } from "./api.js";
 import ActivityPage from "./ActivityPage.jsx";
 import AgentPanel from "./AgentPanel.jsx";
 import AgentsPage from "./AgentsPage.jsx";
 import AttackPage from "./AttackPage.jsx";
 import HomePage from "./HomePage.jsx";
+import Menu from "./Menu.jsx";
 import RunPage from "./RunPage.jsx";
 import SignIn from "./SignIn.jsx";
-import { ATTACKS, useSaved } from "./roles.js";
+import { ATTACKS } from "./roles.js";
 
-const PAGES = [["home", "Home", House], ["attacks", "Attack lab", ShieldAlert], ["agents", "Agents", Bot], ["activity", "Activity log", ListChecks]];
+const PAGES = [["home", "Home"], ["attacks", "Attack lab"], ["agents", "Agents"], ["activity", "Activity"]];
 
 function describe({ kinds }) {
   const attacks = kinds.filter((kind) => kind !== "quiz").length;
@@ -36,7 +36,6 @@ export default function App() {
   const [openAgent, setOpenAgent] = useState(null);
   const [waiting, setWaiting] = useState(null); // what to do once the human has signed in
   const [notice, setNotice] = useState("");
-  const [menuOpen, setMenuOpen] = useSaved("menu", true);
   const main = useRef(null);
 
   const refresh = useCallback(async () => {
@@ -103,35 +102,28 @@ export default function App() {
   const agent = data.agents.find((item) => item.name === openAgent);
 
   return (
-    <div className={`app ${menuOpen ? "" : "menu-closed"}`}>
-      <nav className="sidebar" aria-label="Main">
-        <a className="brand" href="#home"><span className="brand-mark">∑</span><span>Agent Network<small>Maths quizzes, proven right</small></span></a>
-        <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} title={menuOpen ? "Hide menu" : "Show menu"}>
-          {menuOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}<span>Hide menu</span>
-        </button>
-        <ul className="nav">
-          {PAGES.map(([id, label, Icon]) => (
-            <li key={id}><a href={`#${id}`} title={label} aria-current={page === id ? "page" : undefined}><Icon size={18} /><span>{label}</span></a></li>
-          ))}
-        </ul>
-        <h2>Conversations</h2>
-        <ul className="nav runs">
-          {data.runs.length === 0 && <li className="empty">Quizzes and attacks you run will be listed here.</li>}
-          {data.runs.map((run) => (
-            <li key={run.id}>
-              <a href={`#run/${run.id}`} aria-current={runId === run.id ? "page" : undefined}>
-                <span className={`dot ${run.status} ${run.kind === "quiz" ? "" : "attack"}`} />
+    <div className="app">
+      <header className="topbar">
+        <a className="brand" href="#home"><span className="brand-mark">∑</span>Agent Network</a>
+        <nav aria-label="Main">
+          {PAGES.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={page === id ? "page" : undefined}>{label}</a>)}
+          <Menu label="History" className="history">
+            {data.runs.length === 0 && <p className="hint">Your quizzes and attacks will be listed here.</p>}
+            {data.runs.map((run) => (
+              <a key={run.id} href={`#run/${run.id}`} aria-current={runId === run.id ? "page" : undefined}>
+                <span className={`dot ${run.status}`} />
                 <span className="run-name">{run.kind === "quiz" ? run.title.replace("Maths quiz: ", "") : ATTACKS[run.kind].title}
                   <small>{describe(run)}, {new Date(run.started_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</small>
                 </span>
               </a>
-            </li>
-          ))}
-        </ul>
-        <p className={`connection ${connected ? "" : "off"}`} role="status">{connected ? "Network running" : "Network not reachable"}</p>
-      </nav>
+            ))}
+          </Menu>
+        </nav>
+        <a className="button sun" href="#home">New quiz</a>
+      </header>
+      {!connected && <p className="offline" role="status">The network can't be reached. Check that it's still running.</p>}
 
-      <main ref={main}>
+      <main ref={main} key={page}>
         {runId ? <RunPage key={runId} runId={runId} {...shared} />
           : page === "attacks" ? <AttackPage {...shared} />
           : page === "agents" ? <AgentsPage {...shared} />

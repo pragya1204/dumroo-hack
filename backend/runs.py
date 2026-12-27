@@ -1,7 +1,8 @@
 """Lets the website start a quiz or an attack with one click.
 
 A conversation is made of rounds: one round is a quiz or an attack. You can add an attack
-to a conversation at any time. Rounds take turns, because they use the same three agents.
+while a conversation is live. It closes when its last round ends. Rounds take turns,
+because they use the same three agents.
 
 Each round uses the same code as the scripts. The agents still sign every message and
 send it to the network over HTTP, exactly as they would from another computer.
@@ -24,7 +25,7 @@ from human import require_human
 from llm import has_key
 from tasks import read_tasks
 
-READING_PAUSE = 1.5  # seconds between steps, so a person can follow and step in
+READING_PAUSE = 3  # seconds between steps, so a person can follow and step in
 MOST_WAITING = 5
 
 router = APIRouter(prefix="/runs")
@@ -117,8 +118,8 @@ def start_run(run: RunRequest, request: Request):
         waiting = db.execute("SELECT COUNT(*) FROM rounds WHERE status = 'waiting'").fetchone()[0]
         if waiting >= MOST_WAITING:
             raise HTTPException(409, "Enough is waiting already. Let some of it finish first")
-        if run.conversation and not db.execute("SELECT 1 FROM rounds WHERE id = ?", (run.conversation,)).fetchone():
-            raise HTTPException(404, "There is no such conversation")
+        if run.conversation and not is_busy(get_rounds(db, run.conversation)):
+            raise HTTPException(409, "This conversation is closed. Start a new one")
         round_id = db.execute(
             "INSERT INTO rounds (conversation_id, kind, title, count, level, status, started_at)"
             " VALUES (?, ?, ?, ?, ?, 'waiting', ?)",
@@ -128,6 +129,14 @@ def start_run(run: RunRequest, request: Request):
         db.execute("UPDATE rounds SET conversation_id = ? WHERE id = ?", (conversation, round_id))
     queue.submit(do_round, connect(request), round_id, run, title)
     return {"id": conversation}
+
+
+def get_rounds(db, conversation):
+    """Return every round of a conversation, oldest first."""
+    rows = db.execute("SELECT * FROM rounds WHERE conversation_id = ? ORDER BY id", (conversation,)).fetchall()
+    if not rows:
+        raise HTTPException(404, "There is no such conversation")
+    return [dict(row) for row in rows]
 
 
 def is_busy(rounds):
@@ -152,10 +161,7 @@ def list_conversations():
 def view_conversation(conversation: int):
     """Return every round of a conversation, with its messages, and the tasks they mention."""
     with open_database() as db:
-        rounds = [dict(row) for row in
-                  db.execute("SELECT * FROM rounds WHERE conversation_id = ? ORDER BY id", (conversation,))]
-        if not rounds:
-            raise HTTPException(404, "There is no such conversation")
+        rounds = get_rounds(db, conversation)
         task_ids = set()
         for item in rounds:
             started = item["first_log_id"] is not None

@@ -13,7 +13,7 @@ export default function ActivityPage() {
   const shown = onlyRefused ? log.filter((entry) => entry.outcome === "rejected") : log;
   return (
     <div className="page">
-      <header className="page-head"><h1>Activity log</h1><p>The network's own record of every action and the reason it was allowed or refused.</p></header>
+      <header className="hero"><h1>Activity log</h1><p>Every action on the network, and why it was allowed or refused.</p></header>
       <label className="check"><input type="checkbox" checked={onlyRefused} onChange={(e) => setOnlyRefused(e.target.checked)} />Only refused actions</label>
       <div className="table-wrap">
         <table>

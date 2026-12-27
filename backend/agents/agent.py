@@ -19,7 +19,13 @@ def post(network, path, message):
     return response.json()
 
 
+# Messages that people watch in the chat. Checking for new tasks or results isn't shown.
+SHOWN_ACTIONS = ("find_partner", "offer_task", "submit_work", "review_work")
+
+
 class Agent:
+    pause = 0  # seconds to wait before each shown message, so people can follow the chat
+
     def __init__(self, name, private_key, network):
         self.name = name
         self.private_key = private_key
@@ -30,14 +36,14 @@ class Agent:
 
     def send(self, path, action, content):
         """Sign a message, send it and return the reply."""
+        if action in SHOWN_ACTIONS:
+            time.sleep(self.pause)
         message = create_signed_message(self.name, action, content, self.private_key)
         return post(self.network, path, message)
 
 
 class Worker(Agent):
     """An agent that waits for tasks. Each kind of worker writes its own do_work()."""
-
-    pause = 0  # extra seconds per task, so people watching the website can follow
 
     def do_work(self, task_input):
         raise NotImplementedError
@@ -52,7 +58,6 @@ class Worker(Agent):
             result, note = self.do_work(task["input"]), "Finished the work"
         except Exception as error:  # whatever went wrong, say so instead of pretending
             result, note = None, f"Could not do it: {error}"[:300]
-        time.sleep(self.pause)
         self.send("/tasks/submit", "submit_work", {"task_id": task["id"], "result": result, "note": note})
         self.say(note)
         return True

@@ -17,15 +17,14 @@ def last_task_of(network, name):
 
 
 def attack(network, report):
-    coordinator, writer, checker = create_team(network, offline=True, pause=report.pause)
-    evil = new_evil_writer(network, unique("EvilBot"), verified=True)
-    evil.pause = report.pause
+    coordinator, writer, checker = create_team(network, offline=True, pause=report.agent_pause)
+    evil = new_evil_writer(network, unique("EvilBot"), verified=True, pause=report.agent_pause)
     start_trust = get_trust(network, evil.name)
 
     try:
         print("EvilBot does honest work for two verified customers, to earn trust first.")
         for _ in range(2):
-            customer = new_requester(network, unique("School"), verified=True)
+            customer = new_requester(network, unique("School"), verified=True, pause=report.agent_pause)
             do_task(customer, evil, "approved")
             do_task(customer, evil, "approved")
         before = get_trust(network, evil.name)
@@ -40,7 +39,7 @@ def attack(network, report):
             released_bad_work = quiz is not None and quiz["writer"] == evil.name
             report.add("Return a correct sum that doesn't fit the question",
                        f"The independent checker disagreed, so it was {task['status']} ({task['trust_change']:+d})."
-                       f" It wasn't used, but we can't prove who was wrong, so the penalty is small and honest"
+                       f" That question wasn't used, but we can't prove who was wrong, so the penalty is small and honest"
                        f" CheckerBot's trust changed by {checker_change:+d} overall",
                        GOT_THROUGH if released_bad_work else PARTLY)
 

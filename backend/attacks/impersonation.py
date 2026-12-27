@@ -1,5 +1,4 @@
-"""Attack 1: a bad agent pretends to be WriterBot.
-"""
+"""Attack 1: a bad agent pretends to be WriterBot."""
 
 from agents.agent import Agent, Refused, post
 from agents.joining import WORKER_PERMISSIONS, add_agent, add_owner

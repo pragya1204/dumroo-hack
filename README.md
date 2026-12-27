@@ -27,13 +27,14 @@ then start again. Without a key, the project uses saved questions and says so.
 | Page | What you can do |
 |---|---|
 | **Home** | Meet the three agents, choose a topic and a difficulty (class 6, 8 or 10), and start a quiz |
-| **Chat** | Watch the agents work and see why each one was chosen. Send in an attack, stop any agent, or open a full report of the conversation |
+| **Chat** | Watch the agents work and see why each one was chosen. A blue tick means the message's signature was checked. Send in an attack, stop any agent, or open a full report of the conversation |
 | **Attack lab** | Read about each of the three attacks and run it. No key is needed |
 | **Agents** | Open a profile to see its owner, permissions, work and why it has its trust score |
-| **Activity log** | See every action the network allowed or refused, and why |
+| **Activity** | See every action the network allowed or refused, and why |
 
-Attacks started during a quiz wait for it to finish, because both use the same agents. Each
-attack shows what was tried, how the network responded and what happened to the bad
+You can add attacks while a conversation is live. They wait their turn, because every run uses
+the same agents. When the last one ends, the conversation closes and offers its report.
+To change how fast the chat moves, edit `READING_PAUSE` in `backend/runs.py`. Each attack shows what was tried, how the network responded and what happened to the bad
 agent's trust. Anything that gets through is labelled "got through" or "partly got through".
 
 Starting runs and stopping, resuming or verifying agents needs the **human password**, so

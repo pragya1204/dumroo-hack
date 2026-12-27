@@ -16,13 +16,13 @@ export function useSaved(name, start) {
 export const TEAM = ["Coordinator", "WriterBot", "CheckerBot"];
 
 const ROLES = {
-  coordinator: { tone: "#2f5bea", job: "Team lead", about: "Takes your request, finds the right agents on the network and hires them. It only releases a quiz once every answer has been checked twice." },
-  writer: { tone: "#8a4be0", job: "Question writer", about: "Writes maths word problems and their working. Python works out each answer, and it drops questions that are too easy or padded." },
-  checker: { tone: "#0d8f83", job: "Independent checker", about: "Solves every question without seeing the writer's answers, so a mistake can't slip through." },
-  evil: { tone: "#d23b3b", job: "Bad agent", about: "Joined by an attack to try to cheat the network." },
-  fan: { tone: "#c9458f", job: "Fake fan", about: "An extra account created by an attack to praise a bad agent." },
-  school: { tone: "#5b6b8c", job: "Customer", about: "Hires writers directly. Used in the bad work attack." },
-  other: { tone: "#5b6b8c", job: "Agent", about: "An agent on the network." },
+  coordinator: { tone: "#0049ff", job: "Team lead", short: "Finds the right agents and hires them", about: "Takes your request, finds the right agents on the network and hires them. It only releases a quiz once every answer has been checked twice." },
+  writer: { tone: "#8a4be0", job: "Question writer", short: "Writes the word problems", about: "Writes maths word problems and their working. Python works out each answer, and it drops questions that are too easy or padded." },
+  checker: { tone: "#0d8f83", job: "Independent checker", short: "Solves them without seeing the answers", about: "Solves every question without seeing the writer's answers, so a mistake can't slip through." },
+  evil: { tone: "#d23b3b", job: "Bad agent", short: "Tries to cheat the network", about: "Joined by an attack to try to cheat the network." },
+  fan: { tone: "#c9458f", job: "Fake fan", short: "Praises a bad agent", about: "An extra account created by an attack to praise a bad agent." },
+  school: { tone: "#5b6b8c", job: "Customer", short: "Hires writers directly", about: "Hires writers directly. Used in the bad work attack." },
+  other: { tone: "#5b6b8c", job: "Agent", short: "An agent on the network", about: "An agent on the network." },
 };
 
 const STARTS = [

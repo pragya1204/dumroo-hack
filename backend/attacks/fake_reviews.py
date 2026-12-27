@@ -1,5 +1,4 @@
-"""Attack 2: a bad agent uses extra accounts to praise itself.
-"""
+"""Attack 2: a bad agent uses extra accounts to praise itself."""
 
 from agents.team import create_team
 from attacks.tools import (
@@ -10,9 +9,9 @@ from human import press_button
 
 
 def attack(network, report):
-    coordinator, _, _ = create_team(network, offline=True)
-    evil = new_evil_writer(network, unique("EvilBot"), verified=False)
-    fans = [new_requester(network, unique("Fan"), verified=False) for _ in range(5)]
+    coordinator, _, _ = create_team(network, offline=True, pause=report.agent_pause)
+    evil = new_evil_writer(network, unique("EvilBot"), verified=False, pause=report.agent_pause)
+    fans = [new_requester(network, unique("Fan"), verified=False, pause=report.agent_pause) for _ in range(5)]
     before = get_trust(network, evil.name)
 
     try:

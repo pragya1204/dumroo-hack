@@ -1,5 +1,4 @@
 import { ArrowRight, Drama, Megaphone, Play, TriangleAlert } from "lucide-react";
-import Avatar from "./Avatar.jsx";
 import StoppedNotice from "./StoppedNotice.jsx";
 import { ATTACKS } from "./roles.js";
 
@@ -9,12 +8,9 @@ export default function AttackPage({ agents, runs, startRun, pressAgent }) {
   const running = runs.find((run) => run.status === "running");
   return (
     <div className="page">
-      <header className="page-head with-art">
-        <div>
-          <h1>Attack lab</h1>
-          <p>Send a bad agent into the live network and watch what happens. You'll see each trick, the network's response and what it did to the bad agent's trust, including anything that gets through.</p>
-        </div>
-        <Avatar name="EvilBot" size={92} />
+      <header className="hero">
+        <h1>Try to fool them</h1>
+        <p>Send a bad agent into the network and watch what happens.</p>
       </header>
       <StoppedNotice agents={agents} pressAgent={pressAgent} />
       <div className="cards three">
@@ -23,20 +19,18 @@ export default function AttackPage({ agents, runs, startRun, pressAgent }) {
           const last = runs.find((run) => run.kinds.includes(kind));
           return (
             <article key={kind} className="attack-card">
-              <Icon size={26} />
+              <span className="attack-icon"><Icon size={24} /></span>
               <h2>{attack.title}</h2>
-              <p className="question">{attack.question}</p>
               <p>{attack.plan}</p>
               <div className="row">
-                <button className="danger" onClick={() => startRun({ kind })}><Play size={17} />Run this attack</button>
-                {last && <a className="text-link" href={`#run/${last.id}`}>{last.status === "running" ? "Watch it live" : "Last result"}<ArrowRight size={16} /></a>}
+                <button className="primary" onClick={() => startRun({ kind })}><Play size={16} />Run attack</button>
+                {last && <a className="text-link" href={`#run/${last.id}`}>{last.status === "running" ? "Watch live" : "Last result"}<ArrowRight size={16} /></a>}
               </div>
             </article>
           );
         })}
       </div>
-      {running && <p className="hint">Something is running now. <a href={`#run/${running.id}`}>Watch it</a>. A new attack will start when it finishes.</p>}
-      <p className="hint">Attacks use saved questions, so they don't need Gemini. Every bad agent is stopped when its attack ends.</p>
+      {running && <p className="hint centred">Something is running now, so a new attack will wait its turn.</p>}
     </div>
   );
 }

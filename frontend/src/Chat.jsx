@@ -17,12 +17,12 @@ function WorkCard({ task }) {
   return null;
 }
 
-function Bubble({ name, label = name, to, time, mine, tone, children, onOpenAgent }) {
+function Bubble({ name, label = name, to, time, mine, tone, verified, children, onOpenAgent }) {
   return (
     <li className={`message ${mine ? "mine" : ""} ${tone ?? ""}`} style={{ "--tone": roleOf(name).tone }}>
       <button className="avatar-button" onClick={() => onOpenAgent(name)} aria-label={`Open ${name}'s profile`}><Avatar name={name} size={42} /></button>
       <div className="bubble-wrap">
-        <p className="who"><strong>{label}</strong>{to && <> to <strong>{to}</strong></>}<time>{time}</time></p>
+        <p className="who"><strong>{label}</strong>{to && <> to <strong>{to}</strong></>}{verified && <span className="verified" title="Verified: the network checked this message's signature"><BadgeCheck size={16} aria-label="Verified" /></span>}<time>{time}</time></p>
         <div className="bubble">{children}</div>
       </div>
     </li>
@@ -64,6 +64,7 @@ const TRIES = {
 function request(task) {
   if (task?.skill === "check_quiz") return `Please solve ${plural(task.input.questions.length, "question")}. I've left out the answers, so you work alone.`;
   const topic = task?.input.topic ? ` about ${task.input.topic.toLowerCase()}` : "";
+  if (task?.input.avoid?.length) return `Please replace what we disagreed on: write ${plural(task.input.count, `new ${task.input.level} question`)}${topic}.`;
   return `Please write ${plural(task?.input.count ?? 1, `${task?.input.level ? `${task.input.level} ` : ""}maths question`)}${topic}.`;
 }
 
@@ -71,7 +72,7 @@ function request(task) {
 function Message({ message, task, onOpenAgent }) {
   const { actor, action, outcome, reason, data } = message;
   const time = new Date(message.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
-  const bubble = { name: actor, time, onOpenAgent };
+  const bubble = { name: actor, time, onOpenAgent, verified: outcome === "accepted" };
 
   if (outcome === "rejected") {
     const hidden = actor === "unknown" || data.unproven; // we can't know who really sent it
@@ -112,7 +113,7 @@ function Message({ message, task, onOpenAgent }) {
       <>
         <Bubble {...bubble} mine to={data.worker}><span className={`pill ${VERDICT_TONE[data.reviewer_said]}`}>{data.reviewer_said}</span> {data.note}</Bubble>
         <NetworkNote tone={VERDICT_TONE[data.verdict]} icon={overruled ? ShieldX : ShieldCheck}>
-          {overruled && <><strong>Overruled: this work is {data.verdict}.</strong> </>}
+          {overruled && <><strong>{data.verdict === "rejected" ? "The approval was overruled, because the work is wrong." : "There's no proof this work is wrong, so it only counts as disputed."}</strong> </>}
           <strong>{data.worker}'s trust {data.trust_change === 0 ? `stays at ${data.trust}` : `${data.trust_change > 0 ? "+" : ""}${data.trust_change}, now ${data.trust}`}.</strong> Because {data.why}.
         </NetworkNote>
       </>
@@ -133,13 +134,41 @@ function Joined({ messages }) {
   );
 }
 
-// Put joining messages that follow each other into one line.
-function groupJoins(messages) {
+// In an attack, helper agents hire EvilBot again and again. Show that as one card, with a line for each helper.
+const isRepeat = (message, task) => message.outcome === "accepted" && /^(Fan|School)-/.test(task?.requester ?? "") && task.status !== "rejected";
+
+function Repeats({ messages, taskById, onOpenAgent }) {
+  const helpers = new Map();
+  for (const message of messages) {
+    const { requester } = taskById.get(message.data.task_id);
+    if (!helpers.has(requester)) helpers.set(requester, []);
+    if (message.action === "review_work") helpers.get(requester).push(message.data);
+  }
+  const { worker, requester } = taskById.get(messages[0].data.task_id);
+  const reviews = [...helpers.values()].flat();
+  const fake = requester.startsWith("Fan");
+  return (
+    <li className="choice">
+      <button className="avatar-button" onClick={() => onOpenAgent(worker)} aria-label={`Open ${worker}'s profile`}><Avatar name={worker} size={46} /></button>
+      <div>
+        <h3>{fake ? `${helpers.size === 1 ? "A fake fan hires" : "Fake fans hire"} ${worker} and ${helpers.size === 1 ? "praises" : "praise"} it` : `${worker} does honest work to earn trust`}</h3>
+        <ul>{[...helpers].map(([name, given]) => (
+          <li key={name}><span><strong>{name}</strong> {given.length ? `approved ${plural(given.length, "job")}. Trust: ${given.map((review) => (review.trust_change > 0 ? `+${review.trust_change}` : review.trust_change)).join(", ")}` : "is waiting for the work…"}</span></li>
+        ))}</ul>
+        {reviews.length > 0 && <p><strong>Trust is now {reviews.at(-1).trust}.</strong> Because {reviews.at(-1).why}.</p>}
+      </div>
+    </li>
+  );
+}
+
+// Put joining messages, and repeated attack jobs, that follow each other into one item.
+function group(messages, taskById) {
   const groups = [];
   for (const message of messages) {
     const last = groups.at(-1);
-    if (isJoining(message) && Array.isArray(last)) last.push(message);
-    else groups.push(isJoining(message) ? [message] : message);
+    const kind = isJoining(message) ? "joins" : isRepeat(message, taskById.get(message.data.task_id)) ? "repeats" : "single";
+    if (kind !== "single" && last?.kind === kind) last.messages.push(message);
+    else groups.push({ kind, messages: [message] });
   }
   return groups;
 }
@@ -147,23 +176,34 @@ function groupJoins(messages) {
 export default function Chat({ rounds, tasks, onOpenAgent }) {
   const list = useRef(null);
   const following = useRef(true);
+  const lastTop = useRef(0);
   const taskById = new Map(tasks.map((task) => [task.id, task]));
   const size = rounds.map((round) => `${round.status}${round.messages.length}`).join();
 
   useEffect(() => {
-    if (following.current && list.current) list.current.scrollTop = list.current.scrollHeight;
+    if (following.current && list.current) list.current.scrollTo({ top: list.current.scrollHeight, behavior: lastTop.current ? "smooth" : "instant" });
   }, [size]);
 
   const busy = rounds.some((round) => round.status === "running") && tasks.find((task) => task.status === "accepted");
   return (
     <ol className="chat" ref={list} aria-live="polite" tabIndex={0} aria-label="Agent conversation"
-      onScroll={(e) => { const box = e.currentTarget; following.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80; }}>
+      onScroll={(e) => { 
+        // Stop following when someone scrolls up to read, and start again at the bottom.
+        const box = e.currentTarget;
+        if (box.scrollTop < lastTop.current - 2) following.current = false;
+        if (box.scrollHeight - box.scrollTop - box.clientHeight < 80) following.current = true;
+        lastTop.current = box.scrollTop;
+      }}>
+      <li className="joined key-note"><BadgeCheck size={16} />means the network checked the sender's signature</li>
       {rounds.map((round) => (
         <Fragment key={round.id}>
-          {groupJoins(round.messages).map((item) => Array.isArray(item)
-            ? <Joined key={item[0].id} messages={item} />
-            : <Message key={item.id} message={item} task={taskById.get(item.data.task_id)} onOpenAgent={onOpenAgent} />)}
-          {round.status === "waiting" && <NetworkNote icon={Clock}><strong>{round.kind === "quiz" ? round.title : `${ATTACKS[round.kind].title} attack`} is next.</strong> It starts when the current one finishes.</NetworkNote>}
+          {group(round.messages, taskById).map(({ kind, messages }) => {
+            const [message] = messages;
+            if (kind === "joins") return <Joined key={message.id} messages={messages} />;
+            if (kind === "repeats") return <Repeats key={message.id} messages={messages} taskById={taskById} onOpenAgent={onOpenAgent} />;
+            return <Message key={message.id} message={message} task={taskById.get(message.data.task_id)} onOpenAgent={onOpenAgent} />;
+          })}
+          {round.status === "waiting" && <NetworkNote icon={Clock}><strong>{round.kind === "quiz" ? round.title : `${ATTACKS[round.kind].title} attack`} is waiting.</strong> It starts when the work before it finishes.</NetworkNote>}
           {["stopped", "failed"].includes(round.status) && <NetworkNote tone="warn" icon={Hand}><strong>This part was {round.status === "failed" ? "cut short" : "stopped"}.</strong> {round.note}</NetworkNote>}
         </Fragment>
       ))}

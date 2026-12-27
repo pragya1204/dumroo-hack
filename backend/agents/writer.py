@@ -58,8 +58,9 @@ class Writer(Worker):
 
     def do_work(self, task_input):
         count, level = task_input["count"], task_input.get("level", "class 8")
+        avoid = task_input.get("avoid", [])  # questions the quiz already has
         if self.offline:
-            return self.use_samples(count)
+            return self.use_samples(count, avoid)
 
         steps, ideas, example = LEVELS[level]
         prompt = PROMPT.format(count=count + SPARES, topic=task_input["topic"], level=level,
@@ -68,15 +69,17 @@ class Writer(Worker):
         for _ in range(3):
             drafts, model = ask_ai(prompt)
             for good in filter(None, (finish_question(draft, steps) for draft in drafts)):
-                usable[good["question"]] = good
+                if good["question"] not in avoid:
+                    usable[good["question"]] = good
             self.say(f"{len(usable)} questions are good enough so far")
             quiz = {"questions": list(usable.values())[:count], "made_by": model}
             if find_quiz_problem(quiz, count) is None:
                 return quiz
         raise ValueError("I couldn't write enough questions that were good enough")
 
-    def use_samples(self, count):
-        if count > len(SAMPLES):
-            raise ValueError(f"offline mode only has {len(SAMPLES)} questions")
-        questions = [{key: s[key] for key in ("question", "expression", "answer")} for s in SAMPLES[:count]]
+    def use_samples(self, count, avoid):
+        unused = [sample for sample in SAMPLES if sample["question"] not in avoid]
+        if count > len(unused):
+            raise ValueError(f"offline mode only has {len(unused)} unused questions")
+        questions = [{key: s[key] for key in ("question", "expression", "answer")} for s in unused[:count]]
         return {"questions": questions, "made_by": "offline sample"}

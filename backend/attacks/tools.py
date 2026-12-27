@@ -18,6 +18,7 @@ class Report:
         self.steps = []
         self.reputation = None
         self.pause = pause  # seconds between steps, so people can follow on the website
+        self.agent_pause = pause / 3  # shorter, because attacks send many similar messages
         self.on_change = on_change
         print(f"\n===== {title.upper()} =====")
 
@@ -62,17 +63,21 @@ def unique(name):
     return f"{name}-{secrets.token_hex(2)}"
 
 
-def new_requester(network, name, verified):
+def new_requester(network, name, verified, pause=0):
     """Create an owner with one agent that can hire and review."""
     owner = f"{name}-owner"
     key = add_agent(network, name, owner, add_owner(network, owner, verified), ["plan_quiz"], COORDINATOR_PERMISSIONS)
-    return Agent(name, key, network)
+    requester = Agent(name, key, network)
+    requester.pause = pause
+    return requester
 
 
-def new_evil_writer(network, name, verified):
+def new_evil_writer(network, name, verified, pause=0):
     owner = f"{name}-owner"
     key = add_agent(network, name, owner, add_owner(network, owner, verified), ["write_quiz"], WORKER_PERMISSIONS)
-    return EvilWriter(name, key, network)
+    evil = EvilWriter(name, key, network)
+    evil.pause = pause
+    return evil
 
 
 def do_task(requester, worker, verdict):

@@ -76,7 +76,16 @@ def run_checks():
     checker_input = network.get("/tasks").json()[0]["input"]
     check_that("The checker was given only the questions", all(isinstance(q, str) for q in checker_input["questions"]))
 
+    good = writer.do_work({"count": 2})
+    first, second = good["questions"]
+    one_wrong = {"questions": [first, {**second, "expression": "1 + 1", "answer": 2}]}
+    with patch.object(writer, "do_work", side_effect=[one_wrong, {"questions": [second]}]) as asked:
+        quiz = make_quiz(boss, [writer, checker], count=2)
+    check_that("Only a disputed question is replaced, and the good one is kept",
+               quiz is not None and quiz["questions"] == [first, second] and asked.call_args.args[0]["count"] == 1)
+
     print("\n--- Problems along the way ---")
+    before = len(statuses())
     press("/agents/WriterBot/stop", "Use the other writers")
     wrong = add_agent("WrongSums", "Rahul", rahul, ["write_quiz"], WORKER_PERMISSIONS)
     sneaky = add_agent("SneakyWriter", "Rahul", rahul, ["write_quiz"], WORKER_PERMISSIONS)
@@ -86,8 +95,8 @@ def run_checks():
         FixedWorker("SneakyWriter", sneaky, quiz_of(question, "4500 * 40 / 100", 1800)),
         checker,
     ])
-    check_that("Wrong sums are rejected with proof", statuses()[2] == "rejected")
-    check_that("A correct sum for the wrong question is disputed", statuses()[3:] == ["disputed", "disputed"])
+    check_that("Wrong sums are rejected with proof", statuses()[before] == "rejected")
+    check_that("A correct sum for the wrong question is disputed", statuses()[before + 1:before + 3] == ["disputed", "disputed"])
     check_that("No quiz is released when no good writer is left", quiz is None)
 
     ai_writer = Writer("AnyWriter", writer.private_key, network, offline=False)

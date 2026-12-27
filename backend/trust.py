@@ -56,7 +56,7 @@ def judge(db, task, worker, reviewer, verdict):
     verdict = correct_verdict(verdict, proof)
 
     if verdict == "rejected":
-        return verdict, CHANGES["rejected"], f"the network proved it wrong: {proof}"
+        return verdict, CHANGES["rejected"], f"the network redid the sums in Python and found a mistake: {proof}"
     if verdict == "expired":
         if task["status"] == "accepted":
             return verdict, CHANGES["expired"], "it accepted the task but never finished"
@@ -78,8 +78,8 @@ def judge(db, task, worker, reviewer, verdict):
     ).fetchone()[0]
     change = int(CHANGES[verdict] / 2**earlier)  # halves each time: 5, 2, 1, 0
     if earlier == 0:
-        return verdict, change, f"{owner['name']}'s first opinion counts in full"
-    return verdict, change, f"{owner['name']}'s repeated opinions count less each time"
+        return verdict, change, f"this is the first '{verdict}' from {owner['name']}, who owns {reviewer['name']}, so it counts in full"
+    return verdict, change, f"{owner['name']}, who owns {reviewer['name']}, has said '{verdict}' before, so it counts less each time"
 
 
 def apply_change(db, agent, change, reason):

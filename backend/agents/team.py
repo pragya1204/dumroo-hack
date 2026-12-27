@@ -16,5 +16,6 @@ def create_team(network, offline, pause=0):
     checker_key = join_or_return(network, "CheckerBot", "Meera", ["check_quiz"], WORKER_PERMISSIONS)
     writer = Writer("WriterBot", writer_key, network, offline)
     checker = Checker("CheckerBot", checker_key, network, offline)
-    writer.pause = checker.pause = pause
-    return Coordinator("Coordinator", coordinator_key, network), writer, checker
+    coordinator = Coordinator("Coordinator", coordinator_key, network)
+    coordinator.pause = writer.pause = checker.pause = pause
+    return coordinator, writer, checker
