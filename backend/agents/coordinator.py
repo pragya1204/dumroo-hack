@@ -1,0 +1,103 @@
+"""Turns a request for a quiz into a finished, checked quiz by hiring other agents."""
+
+import time
+
+from agents.agent import Agent, Refused
+from quiz_check import find_disagreement, find_quiz_problem, find_solution_problem
+from trust import TIME_LIMIT
+
+
+class Coordinator(Agent):
+    def make_quiz(self, topic, count, level="class 8"):
+        """Return a finished quiz, or None if no trustworthy one could be made."""
+        tried_writers = []
+        while True:
+            # 1. Hire a writer. Python proves whether the sums are right.
+            writing = self.hire(
+                "write_quiz",
+                {"topic": topic, "count": count, "level": level},
+                find_problem=lambda result: find_quiz_problem(result, count),
+                already_tried=tried_writers,
+            )
+            if writing is None:
+                return None
+            questions = writing["result"]["questions"]
+
+            # 2. Hire a checker with a different owner. It sees only the questions.
+            checking = self.hire(
+                "check_quiz",
+                {"questions": [item["question"] for item in questions]},
+                find_problem=lambda result: find_solution_problem(result, count),
+                already_tried=[],
+                independent_of=[writing["worker"]],
+            )
+            if checking is None:
+                return None
+
+            # 3. Compare two sets of answers that were worked out separately.
+            disagreement = find_disagreement(questions, checking["result"]["answers"])
+            if disagreement is None:
+                self.review(writing, "approved", "Sums are correct and an independent checker agrees")
+                self.review(checking, "approved", "Answers match the writer's correct sums")
+                return {"questions": questions, "writer": writing["worker"], "checker": checking["worker"],
+                        "made_by": writing["result"].get("made_by")}
+
+            # We can't prove which of them is wrong, so neither is approved.
+            self.review(writing, "disputed", disagreement)
+            self.review(checking, "disputed", disagreement)
+
+    def hire(self, skill, task_input, find_problem, already_tried, independent_of=()):
+        """Try partners, best first, until one returns usable work.
+
+        Everyone we try is added to `already_tried`, so nobody is asked twice.
+        """
+        while True:
+            matches = self.send("/find-partner", "find_partner", {
+                "skill": skill, "already_tried": already_tried, "independent_of": list(independent_of),
+            })["matches"]
+            if not matches:
+                self.say(f"Nobody suitable is left for {skill}")
+                return None
+
+            worker, trust = matches[0]["name"], matches[0]["trust"]
+            already_tried.append(worker)
+            reason = (f"the most trusted of {len(matches)} suitable agents (trust {trust})" if len(matches) > 1
+                      else f"the only suitable agent (trust {trust})")
+            self.say(f"Chose {worker}: {reason}")
+            try:
+                offer = {"worker": worker, "skill": skill, "input": task_input, "reason": reason}
+                task_id = self.send("/tasks/offer", "offer_task", offer)["task_id"]
+            except Refused as error:  # for example, stopped a moment after we found it
+                self.say(f"Could not hire {worker}: {error}")
+                continue
+            task = {"id": task_id, "worker": worker, "result": self.wait_for_result(task_id)}
+            if task["result"] is None:
+                continue
+            problem = find_problem(task["result"])
+            if problem is None:
+                return task
+            self.review(task, "rejected", problem)
+
+    def wait_for_result(self, task_id):
+        """Return the submitted work, or None if it never came."""
+        last_status = None
+        while last_status is None or time.monotonic() < deadline:
+            task = self.send("/tasks/result", "read_result", {"task_id": task_id})
+            if task["status"] != last_status:  # the clock restarts when the worker accepts
+                last_status = task["status"]
+                deadline = time.monotonic() + TIME_LIMIT + 2
+            if task["status"] == "submitted":
+                return task["result"]
+            if task["status"] not in ("offered", "accepted"):
+                self.say(f"Task {task_id} was {task['status']}")
+                return None
+            time.sleep(0.5)
+        self.review({"id": task_id}, "expired", f"No work arrived within {TIME_LIMIT} seconds")
+        return None
+
+    def review(self, task, verdict, reason):
+        content = {"task_id": task["id"], "verdict": verdict, "reason": reason[:300]}
+        outcome = self.send("/tasks/review", "review_work", content)
+        self.say(f"Task {task['id']} {outcome['status']}: {reason}"
+                 f" (worker's trust {outcome['trust_change']:+d}, now {outcome['trust']})")
+        return outcome

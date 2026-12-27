@@ -1,6 +1,6 @@
-"""Shows that discovery works. Run it with: python backend/check_phase2.py"""
+"""Shows that discovery works."""
 
-from check_tools import add_agent, add_owner, check, check_that, network, run
+from checks.tools import add_agent, add_owner, check, check_that, network, press
 from database import open_database
 from identity import create_signed_message
 
@@ -47,7 +47,7 @@ def run_checks():
     check_that("After WriterB fails, the search moves on to WriterA",
                names(search("Coordinator", boss, "write_quiz", already_tried=["writerb"])) == ["WriterA"])
 
-    network.post("/agents/WriterB/stop", json={"reason": "Testing"})
+    press("/agents/WriterB/stop")
     check_that("A stopped writer is not suggested",
                names(search("Coordinator", boss, "write_quiz")) == ["WriterA"])
 
@@ -62,7 +62,3 @@ def run_checks():
     check("WriterA has no permission to search", search("WriterA", writer, "check_quiz"), 403)
     check("A misspelled agent name is refused, not ignored",
           search("Coordinator", boss, "check_quiz", independent_of=["WriterX"]), 404)
-
-
-if __name__ == "__main__":
-    run(run_checks)

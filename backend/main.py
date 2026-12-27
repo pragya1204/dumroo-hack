@@ -1,33 +1,44 @@
-"""The network's API: joining, profiles, discovery, signed messages and human control."""
+"""The network's API: joining, profiles, discovery and human control."""
 
 import json
 import sqlite3
-import time
+from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from database import add_log, open_database
+from database import add_log, open_database, read_log
 from discovery import describe_search, find_partners
-from identity import signature_is_valid
+from human import get_sign_in_link, require_human
+from messages import (
+    NAME_RULE,
+    SignedMessage,
+    check_agent_message,
+    check_message,
+    find_agent,
+    reject,
+)
+from runs import end_unfinished_rounds, router as runs_router
+from tasks import cancel_open_tasks, router as tasks_router
+from trust import add_history, starting_trust
 
-MAX_MESSAGE_AGE = 300  # seconds
-NAME_RULE = "^[A-Za-z0-9_-]{1,40}$"  # plain letters only, so no lookalike symbols
 
-app = FastAPI(title="Social Network for AI Agents")
+@asynccontextmanager
+async def on_start(app):
+    end_unfinished_rounds()
+    print(f"\nOpen the website: {get_sign_in_link()}\n")
+    yield
+
+
+app = FastAPI(title="Social Network for AI Agents", lifespan=on_start)
+app.include_router(tasks_router)
+app.include_router(runs_router)
 
 
 # ---------- What requests must look like ----------
-
-class SignedMessage(BaseModel):
-    message_id: str = Field(max_length=100)
-    timestamp: int
-    sender: str = Field(pattern=NAME_RULE)
-    action: str = Field(max_length=40)
-    content: dict
-    signature: str
-
 
 class OwnerDetails(BaseModel):
     public_key: str
@@ -67,46 +78,6 @@ class HumanDecision(BaseModel):
 
 # ---------- Shared helpers ----------
 
-def reject(db, message, status_code, reason):
-    """Log a refused message, then send the reason back to the sender."""
-    add_log(db, message.sender, message.action, "rejected", reason)
-    db.commit()  # save now, because raising an error skips the normal save
-    raise HTTPException(status_code, reason)
-
-
-def check_message(db, message, public_key):
-    """Reject the message unless it is genuine, recent and never used before."""
-    # exclude_unset: check only what was sent, not the defaults we filled in ourselves.
-    signed_part = message.model_dump(exclude={"signature"}, exclude_unset=True)
-    if not signature_is_valid(signed_part, message.signature, public_key):
-        reject(db, message, 401, f"Signature does not match the key of {message.sender}")
-
-    if abs(time.time() - message.timestamp) > MAX_MESSAGE_AGE:
-        reject(db, message, 401, "Message is too old, or its clock is wrong")
-
-    try:
-        db.execute("INSERT INTO used_messages VALUES (?)", (message.message_id,))
-    except sqlite3.IntegrityError:
-        reject(db, message, 409, "This message was already used, so it may be a stolen copy")
-
-
-def find_agent(db, name):
-    return db.execute("SELECT * FROM agents WHERE name = ?", (name,)).fetchone()
-
-
-def check_agent_message(db, message):
-    """Reject the message unless its agent is genuine, active and has permission."""
-    agent = find_agent(db, message.sender)
-    if agent is None:
-        reject(db, message, 404, f"No agent is called {message.sender}")
-    check_message(db, message, agent["public_key"])
-    if agent["status"] == "stopped":
-        reject(db, message, 403, f"{agent['name']} was stopped by a human")
-    if message.action not in json.loads(agent["permissions"]):
-        reject(db, message, 403, f"{agent['name']} is not allowed to {message.action}")
-    return agent
-
-
 def find_named_agents(db, message, names):
     """Look up several agents, rejecting the message if any name is wrong."""
     agents = []
@@ -135,7 +106,8 @@ def register_owner(message: OwnerRegistration):
         check_message(db, message, message.content.public_key)
         try:
             db.execute(
-                "INSERT INTO owners VALUES (?, ?)", (message.sender, message.content.public_key)
+                "INSERT INTO owners (name, public_key) VALUES (?, ?)",
+                (message.sender, message.content.public_key),
             )
         except sqlite3.IntegrityError:
             reject(db, message, 409, f"The owner name {message.sender} is already taken")
@@ -151,20 +123,23 @@ def register_agent(message: AgentRegistration):
         if owner is None:
             reject(db, message, 404, f"No owner is called {message.sender}")
         check_message(db, message, owner["public_key"])
+        trust, trust_reason = starting_trust(db, owner)
         try:
             db.execute(
-                "INSERT INTO agents (name, owner, public_key, skills, permissions) VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO agents (name, owner, public_key, skills, permissions, trust) VALUES (?, ?, ?, ?, ?, ?)",
                 (
                     new_agent.name,
                     owner["name"],
                     new_agent.public_key,
                     json.dumps(new_agent.skills),
                     json.dumps(new_agent.permissions),
+                    trust,
                 ),
             )
         except sqlite3.IntegrityError:
             reject(db, message, 409, f"The agent name {new_agent.name} is already taken")
-        add_log(db, owner["name"], message.action, "accepted", f"Owner signed for {new_agent.name}")
+        add_history(db, new_agent.name, None, trust, trust_reason)
+        add_log(db, owner["name"], message.action, "accepted", f"Owner signed for {new_agent.name}", agent=new_agent.name)
         return to_profile(find_agent(db, new_agent.name))
 
 
@@ -185,6 +160,17 @@ def view_agent(name: str):
         return to_profile(agent)
 
 
+@app.get("/agents/{name}/trust-history")
+def view_trust_history(name: str):
+    """Bonus feature: every change to an agent's score, with the reason."""
+    with open_database() as db:
+        agent = find_agent(db, name)
+        if agent is None:
+            raise HTTPException(404, f"No agent is called {name}")
+        rows = db.execute("SELECT * FROM trust_history WHERE agent = ? ORDER BY id DESC", (agent["name"],))
+        return [dict(row) for row in rows]
+
+
 # ---------- Discovery ----------
 
 @app.post("/find-partner")
@@ -196,21 +182,18 @@ def find_partner(message: PartnerRequest):
         blocked_owners = [a["owner"] for a in find_named_agents(db, message, search.independent_of)]
         matches, skipped = find_partners(db, requester, search.skill, already_tried, blocked_owners)
         reason = describe_search(search.skill, matches, skipped)
-        add_log(db, requester["name"], message.action, "accepted", reason)
+        add_log(db, requester["name"], message.action, "accepted", reason,
+                skill=search.skill, matches=matches, skipped=skipped)
         return {"matches": matches, "skipped": skipped}
 
 
-# ---------- Messages from agents ----------
-
-@app.post("/messages")
-def receive_message(message: SignedMessage):
-    with open_database() as db:
-        agent = check_agent_message(db, message)
-        add_log(db, agent["name"], message.action, "accepted", "Valid signature and permission")
-        return {"accepted": True}
-
-
 # ---------- Human control ----------
+
+@app.post("/human/check", dependencies=[Depends(require_human)])
+def check_password():
+    """Lets the website find out whether a typed password is right."""
+    return {"human": True}
+
 
 def set_status(name, status, action, reason):
     with open_database() as db:
@@ -218,16 +201,38 @@ def set_status(name, status, action, reason):
         if agent is None:
             raise HTTPException(404, f"No agent is called {name}")
         db.execute("UPDATE agents SET status = ? WHERE name = ?", (status, name))
-        add_log(db, "human", action, "accepted", f"{agent['name']}: {reason}")
+        if status == "stopped":
+            cancel_open_tasks(db, agent["name"])
+        add_log(db, "human", action, "accepted", f"{agent['name']}: {reason}",
+                agent=agent["name"], note=reason)
         return to_profile(find_agent(db, name))
 
 
-@app.post("/agents/{name}/stop")
+@app.post("/owners/{name}/verify", dependencies=[Depends(require_human)])
+def verify_owner(name: str, decision: HumanDecision):
+    """A human confirms this owner is real, so its agents' opinions start to count."""
+    with open_database() as db:
+        owner = db.execute("SELECT * FROM owners WHERE name = ?", (name,)).fetchone()
+        if owner is None:
+            raise HTTPException(404, f"No owner is called {name}")
+        db.execute("UPDATE owners SET verified = 1 WHERE name = ?", (name,))
+        add_log(db, "human", "verify_owner", "accepted", f"{owner['name']}: {decision.reason}",
+                owner=owner["name"], note=decision.reason)
+        return {"owner": owner["name"], "verified": True}
+
+
+@app.get("/owners")
+def list_owners():
+    with open_database() as db:
+        return [dict(row) for row in db.execute("SELECT * FROM owners ORDER BY name")]
+
+
+@app.post("/agents/{name}/stop", dependencies=[Depends(require_human)])
 def stop_agent(name: str, decision: HumanDecision):
     return set_status(name, "stopped", "stop_agent", decision.reason)
 
 
-@app.post("/agents/{name}/resume")
+@app.post("/agents/{name}/resume", dependencies=[Depends(require_human)])
 def resume_agent(name: str, decision: HumanDecision):
     return set_status(name, "active", "resume_agent", decision.reason)
 
@@ -235,4 +240,12 @@ def resume_agent(name: str, decision: HumanDecision):
 @app.get("/log")
 def view_log():
     with open_database() as db:
-        return [dict(row) for row in db.execute("SELECT * FROM activity_log ORDER BY id DESC LIMIT 200")]
+        return read_log(db)
+
+
+# ---------- Website ----------
+
+# This must stay last, because "/" would otherwise catch every other address.
+WEBSITE = Path(__file__).parent.parent / "frontend" / "dist"
+if WEBSITE.exists():
+    app.mount("/", StaticFiles(directory=WEBSITE, html=True))

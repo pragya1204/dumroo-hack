@@ -2,16 +2,23 @@
 
 import sys
 import tempfile
+from functools import partial
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 import database
-from identity import create_keys, create_signed_message
+import human
+from agents import joining
+from human import press_button
 from main import app
 
 network = TestClient(app)
 results = []
+
+# The same helpers the real agents use, already connected to the test network.
+add_owner = partial(joining.add_owner, network)
+add_agent = partial(joining.add_agent, network)
 
 
 def check_that(description, passed):
@@ -25,27 +32,17 @@ def check(description, response, expected_status):
         print(f"      Network said: {response.json()['detail']}")
 
 
-def add_owner(name):
-    """Join as an owner and return the private key."""
-    private_key, public_key = create_keys()
-    message = create_signed_message(name, "register_owner", {"public_key": public_key}, private_key)
-    network.post("/owners", json=message).raise_for_status()
-    return private_key
-
-
-def add_agent(name, owner, owner_key, skills, permissions):
-    """Register an agent and return its private key."""
-    private_key, public_key = create_keys()
-    profile = {"name": name, "public_key": public_key, "skills": skills, "permissions": permissions}
-    message = create_signed_message(owner, "register_agent", profile, owner_key)
-    network.post("/agents", json=message).raise_for_status()
-    return private_key
+def press(path, reason="Testing"):
+    """Press a human button, such as /agents/WriterBot/stop."""
+    return press_button(network, path, reason)
 
 
 def run(checks):
-    """Run the checks on a temporary database, so your real one is never touched."""
+    """Run the checks with a temporary database and keys, so your real ones are never touched."""
     with tempfile.TemporaryDirectory() as folder:
         database.DATABASE_FILE = Path(folder) / "check.db"
+        joining.KEY_FOLDER = Path(folder) / "keys"
+        human.PASSWORD_FILE = joining.KEY_FOLDER / "human.key"
         checks()
         print("\n--- Activity log (oldest first) ---")
         for entry in reversed(network.get("/log").json()):
