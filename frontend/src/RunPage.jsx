@@ -103,7 +103,7 @@ function Controls({ conversation, rounds, agents, pressAgent, startRun }) {
   );
 }
 
-export default function RunPage({ runId, agents, startRun, pressAgent, onOpenAgent }) {
+export default function RunPage({ runId, isPublic, agents, startRun, pressAgent, onOpenAgent }) {
   const [chat, setChat] = useState(null);
   const [missing, setMissing] = useState(false);
   const [showResults, setShowResults] = useSaved("results", true);
@@ -111,9 +111,9 @@ export default function RunPage({ runId, agents, startRun, pressAgent, onOpenAge
   const load = useCallback(() => read(`/runs/${runId}`).then(setChat).catch((e) => e.message.includes("404") && setMissing(true)), [runId]);
   useEffect(() => {
     load();
-    const timer = setInterval(load, 800);
+    const timer = setInterval(load, isPublic ? 2000 : 800);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load, isPublic]);
 
   if (missing) return <div className="page"><h1>There's no such conversation</h1><a href="#home">Go home</a></div>;
   if (!chat) return <p className="loading">Opening the chat…</p>;

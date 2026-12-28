@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from agents.agent import Agent, Refused
 from agents.joining import COORDINATOR_PERMISSIONS, WORKER_PERMISSIONS
-from checks.tools import add_agent, add_owner, check_that, network
+from checks.tools import add_agent, add_owner, check, check_that, network
 
 GOOD = {"questions": [{"question": "What is one plus one?", "expression": "1 + 1", "answer": 2}]}
 WRONG = {"questions": [{"question": "What is one plus one?", "expression": "1 + 1", "answer": 3}]}
@@ -132,3 +132,12 @@ def run_checks():
     check_that("Signing as another owner costs that owner's agents 20",
                refused(add_agent_as, "New", "Rahul", cheat_key) and trust(copycat) == 15)
     check_that("The agent that was copied loses nothing", trust(honest) == before)
+
+    print("\n--- What if? ---")
+    what_if = lambda agent, event: network.get(f"/agents/{agent.name}/what-if/{event}").json()
+    before = trust(honest)
+    guess = what_if(honest, "forged")
+    check_that("It uses the real rules: forging would cost 20", guess["after"] == before - 20 and guess["owners_to_recover"] == 4)
+    check_that("Asking changes nothing", trust(honest) == before)
+    check_that("It warns when an agent could no longer be hired", "below 30" in what_if(copycat, "broke_rule")["problem"])
+    check("It refuses an event that doesn't exist", network.get(f"/agents/{honest.name}/what-if/magic"), 422)

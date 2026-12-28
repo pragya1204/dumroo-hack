@@ -2,7 +2,7 @@
 
 import time
 
-from agents.agent import Agent, Refused
+from agents.agent import CHECK_EVERY, Agent, Refused
 from quiz_check import find_disagreement, find_quiz_problem, find_solution_problem, is_same
 from trust import TIME_LIMIT
 
@@ -111,13 +111,13 @@ class Coordinator(Agent):
             self.review(task, "rejected", problem)
 
     def wait_for_replies(self, post_id):
-        """Wait for a first offer, then one more second so that others can offer too."""
+        """Wait for a first offer, then a little longer so that others can offer too."""
         deadline = time.monotonic() + self.pause + REPLY_TIME
         while time.monotonic() < deadline:
             if self.network.get(f"/posts/{post_id}/replies").json()["replies"]:
-                time.sleep(1)
+                time.sleep(CHECK_EVERY * 2)
                 return
-            time.sleep(0.2)
+            time.sleep(CHECK_EVERY / 2)
 
     def wait_for_result(self, task_id):
         """Return the submitted work, or None if it never came."""
@@ -135,7 +135,7 @@ class Coordinator(Agent):
             if task["status"] == "accepted" and self.let_attacks_in():
                 last_status = None  # an attack took some time, so restart the clock
                 continue
-            time.sleep(0.5)
+            time.sleep(CHECK_EVERY)
         self.review({"id": task_id}, "expired", f"No work arrived within {TIME_LIMIT} seconds")
         return None
 

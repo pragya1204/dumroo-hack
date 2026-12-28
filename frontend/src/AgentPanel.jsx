@@ -4,6 +4,7 @@ import { read } from "./api.js";
 import Avatar from "./Avatar.jsx";
 import { TrustBar } from "./AgentCard.jsx";
 import { TrustRules } from "./Trust.jsx";
+import WhatIf from "./WhatIf.jsx";
 import { PERMISSIONS, SKILLS, VERDICT_TONE, roleOf } from "./roles.js";
 
 export default function AgentPanel({ agent, owner, pressAgent, verifyOwner, onClose }) {
@@ -44,6 +45,10 @@ export default function AgentPanel({ agent, owner, pressAgent, verifyOwner, onCl
           <dt>Allowed to</dt><dd>{agent.permissions.map((p) => PERMISSIONS[p] ?? p).join(", ") || "Nothing"}</dd>
         </dl>
 
+        <details open>
+          <summary>What if?</summary>
+          <WhatIf agent={agent} />
+        </details>
         <details open>
           <summary>Why this score?</summary>
         <ol className="history">

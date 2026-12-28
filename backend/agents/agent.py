@@ -1,10 +1,15 @@
 """What every agent can do: sign messages and send them to the network."""
 
+import os
 import threading
 import time
 from contextlib import contextmanager
 
 from identity import create_signed_message
+
+
+# Seconds between looking for news. The live demo waits longer, because its free server is slow.
+CHECK_EVERY = float(os.getenv("CHECK_EVERY", "0.5"))
 
 
 class Refused(Exception):
@@ -84,7 +89,7 @@ class Worker(Agent):
                 if not self.resting:
                     self.offer_help()
                     self.work_once()
-                finished.wait(0.5)
+                finished.wait(CHECK_EVERY)
             except Refused as error:
                 self.say(f"The network refused me: {error}")
                 finished.wait(5)

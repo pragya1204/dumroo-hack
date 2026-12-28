@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from database import add_log, open_database, read_log
 from discovery import describe_search, find_partners
-from human import get_sign_in_link, require_human
+from human import PUBLIC_DEMO, get_password, get_sign_in_link, require_human
 from messages import (
     NAME_RULE,
     SignedMessage,
@@ -27,12 +27,14 @@ from posts import close_post, router as posts_router
 from runs import end_unfinished_rounds, router as runs_router
 from tasks import cancel_open_tasks, router as tasks_router
 from trust import add_history, starting_trust
+from what_if import router as what_if_router
 
 
 @asynccontextmanager
 async def on_start(app):
     end_unfinished_rounds()
-    print(f"\nOpen the website: {get_sign_in_link()}\n")
+    if not PUBLIC_DEMO:
+        print(f"\nOpen the website: {get_sign_in_link()}\n")
     yield
 
 
@@ -40,6 +42,7 @@ app = FastAPI(title="Social Network for AI Agents", lifespan=on_start)
 app.include_router(posts_router)
 app.include_router(tasks_router)
 app.include_router(runs_router)
+app.include_router(what_if_router)
 
 
 # ---------- What requests must look like ----------
@@ -202,6 +205,12 @@ def find_partner(message: PartnerRequest):
 def check_password():
     """Lets the website find out whether a typed password is right."""
     return {"human": True}
+
+
+@app.get("/human/demo")
+def view_demo():
+    """On the live demo, sign every visitor in. Anywhere else, the password stays secret."""
+    return {"public": PUBLIC_DEMO, "password": get_password() if PUBLIC_DEMO else None}
 
 
 def set_status(name, status, action, reason):

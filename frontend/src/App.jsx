@@ -36,6 +36,7 @@ export default function App() {
   const [connected, setConnected] = useState(true);
   const [openAgent, setOpenAgent] = useState(null);
   const [waiting, setWaiting] = useState(null); // what to do once the human has signed in
+  const [isPublic, setIsPublic] = useState(false); // true on the live demo, where every visitor is signed in
   const [notice, setNotice] = useState("");
   const main = useRef(null);
 
@@ -51,11 +52,18 @@ export default function App() {
 
   useEffect(() => {
     refresh();
-    const timer = setInterval(refresh, 2000);
+    const timer = setInterval(refresh, isPublic ? 4000 : 2000);
     const changePage = () => { setPage(window.location.hash.slice(1) || "home"); main.current?.scrollTo(0, 0); };
     window.addEventListener("hashchange", changePage);
     return () => { clearInterval(timer); window.removeEventListener("hashchange", changePage); };
-  }, [refresh]);
+  }, [refresh, isPublic]);
+
+  useEffect(() => {
+    read("/human/demo").then((demo) => {
+      setIsPublic(demo.public);
+      if (demo.public) setPassword(demo.password);
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -98,7 +106,7 @@ export default function App() {
 
   if (!data) return <p className="loading">{connected ? "Opening the network…" : "Can't reach the network. Start it with: python start.py"}</p>;
 
-  const shared = { ...data, startRun, pressAgent, onOpenAgent: setOpenAgent };
+  const shared = { ...data, isPublic, startRun, pressAgent, onOpenAgent: setOpenAgent };
   const runId = page.startsWith("run/") ? Number(page.slice(4)) : null;
   const agent = data.agents.find((item) => item.name === openAgent);
 
@@ -122,6 +130,7 @@ export default function App() {
         </nav>
         <a className="button sun" href="#home">New quiz</a>
       </header>
+      {isPublic && <p className="demo-note">Live demo, shared by every visitor. Please don't type anything personal.</p>}
       {!connected && <p className="offline" role="status">The network can't be reached. Check that it's still running.</p>}
 
       <main ref={main} key={page}>

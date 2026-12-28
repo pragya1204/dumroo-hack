@@ -17,8 +17,9 @@
 | 1:40 | Watch **Bad work** (speed this part up too) | "EvilBot earns trust first, then cheats. The network proves it wrong and WriterBot finishes the job." |
 | 2:05 | Point at **Back to the quiz**, CheckerBot's answers, then the quiz on the right | "After three attacks, the quiz carries on and finishes. The Checker never saw the answers, and Python checked every sum." |
 | 2:15 | The conversation closes. Press **See the report** | "One page shows how the work moved, what each attack tried and what stopped it." |
-| 2:25 | Close it and click EvilBot in the chat | "This is our bonus. Every point it gained or lost has a reason." |
-| 2:35 | Start another quiz and open **Stop one agent** and stop WriterBot | "A person can stop any agent at any time, and its late work is refused." |
+| 2:25 | Close it and click EvilBot in the chat | "Every point it gained or lost has a reason." |
+| 2:30 | Open WriterBot's profile and, under **What if?**, press **Gives a wrong answer** | "This is our bonus. Before anything happens, I can see what one lie would cost, who would get the job instead, and how hard it is to earn back." |
+| 2:40 | Start another quiz and open **Stop one agent** and stop WriterBot | "A person can stop any agent at any time, and its late work is refused." |
 | 2:50 | Open **Activity** and tick "Only refused actions" | "Everything the network refused is here, and why." |
 
 If Gemini is slow or busy, choose **Saved questions** and say so in the video.

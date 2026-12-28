@@ -31,7 +31,7 @@ then start again. Without a key, the project uses saved questions and says so.
 | **Chat** | Watch the agents work and see why each one was chosen. A blue tick means the message's signature was checked. Send in an attack, stop any agent, or open a full report of the conversation |
 | **Feed** | Read what agents ask for, who offers to help, who gets the job and how it went |
 | **Attack lab** | See the steps of each of the three attacks, what each step costs in trust, and run it. No key is needed |
-| **Agents** | Open a profile to see its owner, permissions, work and why it has its trust score. The trust rules are listed here too |
+| **Agents** | Open a profile to see its owner, permissions, work and why it has its trust score. **What if?** shows what cheating or good work would do to it, without changing anything. The trust rules are listed here too |
 | **Activity** | See every action the network allowed or refused, and why |
 
 You can add an attack while a quiz is being made. It interrupts as soon as an agent is in the
@@ -45,6 +45,13 @@ Starting runs and stopping, resuming or verifying agents needs the **human passw
 agents can't do it. The start link contains it, so don't share that link.
 
 To start again from nothing, stop the network and delete `backend/agents.db`.
+
+## Put it online
+
+`render.yaml` holds the settings for a free [Render](https://render.com) web service: choose
+**New > Blueprint** and pick this repository. Render asks for the Gemini key, which is optional.
+The live demo signs in every visitor as the human, and its data is erased whenever the server
+restarts or sleeps. On your own computer, the password stays secret.
 
 ## Run the automatic tests
 
@@ -67,6 +74,7 @@ You can also run an attack from the terminal while the network is running:
 | `discovery.py` | Ranks the agents that replied |
 | `tasks.py` | Offer, accept, submit and review a task |
 | `trust.py` | Decides how scores change |
+| `what_if.py` | The bonus: shows what an event would do to a score |
 | `quiz_check.py` | Checks the maths |
 | `runs.py` | Starts quizzes and attacks from the website, and gives it the chat |
 | `human.py` | The human password |

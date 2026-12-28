@@ -1,5 +1,6 @@
 """Makes sure only a person, not an agent, can press the human buttons."""
 
+import os
 import secrets
 from pathlib import Path
 
@@ -7,7 +8,9 @@ from fastapi import Header, HTTPException, Request
 
 from database import add_log, open_database
 
-NETWORK_URL = "http://127.0.0.1:8000"
+PORT = int(os.getenv("PORT", "8000"))  # a web host chooses its own port
+NETWORK_URL = f"http://127.0.0.1:{PORT}"
+PUBLIC_DEMO = os.getenv("PUBLIC_DEMO") == "1"  # only the live demo sets this: every visitor may press the human buttons
 PASSWORD_FILE = Path(__file__).parent / "keys" / "human.key"  # Git ignores this folder
 
 

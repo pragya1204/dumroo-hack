@@ -89,9 +89,14 @@ def judge(db, task, worker, reviewer, verdict):
     return verdict, change, f"{owner['name']}, who owns {reviewer['name']}, has said '{verdict}' before, so it counts less each time"
 
 
+def limit(trust):
+    """Keep a score between 0 and 100."""
+    return max(0, min(100, trust))
+
+
 def apply_change(db, agent, change, reason):
-    """Update the score, keeping it between 0 and 100. Return the new score."""
-    trust = max(0, min(100, agent["trust"] + change))
+    """Update the score and return the new one."""
+    trust = limit(agent["trust"] + change)
     db.execute("UPDATE agents SET trust = ? WHERE name = ?", (trust, agent["name"]))
     add_history(db, agent["name"], change, trust, reason)
     return trust
