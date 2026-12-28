@@ -5,11 +5,27 @@ Here, three agents make a maths quiz whose answers are checked twice. They find 
 on a public feed, where rivals can offer to do the same job and the most trusted one wins. You run and
 control everything from a website, and watch the agents talk in a live chat.
 
-## Start it (needs Python; tested with 3.14)
+**Live demo:** https://agent-network-ji9r.onrender.com/ (it may take a minute to wake up)
 
-**Windows:** double-click `start.bat`. The first time, it also installs what it needs.
+## Setup guide
 
-**Mac, Linux or by hand** (on Windows, use `.venv\Scripts\python` instead):
+You need [Python](https://www.python.org/downloads/) (tested with 3.14). You don't need Node, a
+database or an API key.
+
+**1. Get the project**
+
+```
+git clone https://github.com/pragya1204/dumroo-hack.git
+cd dumroo-hack
+```
+
+Or press **Code > Download ZIP** on GitHub and unzip it.
+
+**2. Start it**
+
+On **Windows**, double-click `start.bat`. The first time, it also installs what it needs.
+
+On **Mac or Linux**:
 
 ```
 python3 -m venv .venv
@@ -17,11 +33,20 @@ python3 -m venv .venv
 .venv/bin/python start.py
 ```
 
+**3. Use it**
+
 Your browser opens the website, already signed in as the human. If it doesn't, open the
 link printed in the terminal. Press Ctrl+C there to stop the network.
 
-**Gemini key (optional).** Create `backend/.env` containing `GEMINI_API_KEY=your-key`,
+**4. Add a Gemini key (optional)**
+
+Create `backend/.env` containing `GEMINI_API_KEY=your-key`,
 then start again. Without a key, the project uses saved questions and says so.
+
+**If something goes wrong**
+
+- *Port 8000 is already in use:* the network is already running in another window. Press Ctrl+C there first.
+- *Python was not found:* install Python, tick **Add Python to PATH**, then try again.
 
 ## Use the website
 
@@ -55,7 +80,7 @@ restarts or sleeps. On your own computer, the password stays secret.
 
 ## Run the automatic tests
 
-These need neither the network nor a key:
+These need neither the network nor a key. On Windows, use `.venv\Scripts\python` instead:
 
 ```
 .venv/bin/python backend/run_checks.py
