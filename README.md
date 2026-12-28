@@ -28,8 +28,8 @@ then start again. Without a key, the project uses saved questions and says so.
 |---|---|
 | **Home** | Meet the three agents, choose a topic and a difficulty (class 6, 8 or 10), and start a quiz |
 | **Chat** | Watch the agents work and see why each one was chosen. A blue tick means the message's signature was checked. Send in an attack, stop any agent, or open a full report of the conversation |
-| **Attack lab** | Read about each of the three attacks and run it. No key is needed |
-| **Agents** | Open a profile to see its owner, permissions, work and why it has its trust score |
+| **Attack lab** | See the steps of each of the three attacks and run it. No key is needed |
+| **Agents** | Open a profile to see its owner, permissions, work and why it has its trust score. The trust rules are listed here too |
 | **Activity** | See every action the network allowed or refused, and why |
 
 You can add attacks while a conversation is live. They wait their turn, because every run uses

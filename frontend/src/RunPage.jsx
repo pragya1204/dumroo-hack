@@ -6,7 +6,8 @@ import Chat from "./Chat.jsx";
 import Menu from "./Menu.jsx";
 import Report from "./Report.jsx";
 import StoppedNotice from "./StoppedNotice.jsx";
-import { ATTACKS, RESULT_TONE, TEAM, asMaths, useSaved } from "./roles.js";
+import { TrustMoves } from "./Trust.jsx";
+import { ATTACKS, RESULT_MEANING, RESULT_TONE, TEAM, asMaths, useSaved } from "./roles.js";
 
 const STATUS = { waiting: "Up next", running: "Live", finished: "Finished", stopped: "Stopped by a human", failed: "Didn't finish" };
 
@@ -42,7 +43,7 @@ function Quiz({ round }) {
         <button onClick={() => setAnswers(!answers)}>{answers ? <EyeOff size={16} /> : <Eye size={16} />}{answers ? "Hide answers" : "Show answers"}</button>
         <button onClick={() => navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); })}><Copy size={16} />{copied ? "Copied" : "Copy quiz"}</button>
       </div>
-      <p className="hint">Written by {quiz.writer} using {quiz.made_by === "offline sample" ? "saved questions" : quiz.made_by}.</p>
+      <p className="hint">Written by {quiz.writer} using {quiz.made_by === "offline sample" ? "saved questions" : quiz.made_by}. The server redoes every sum in Python, because AI often slips on arithmetic.</p>
     </div>
   );
 }
@@ -52,7 +53,7 @@ function AttackResults({ round }) {
   return (
     <>
       {steps.length === 0 && <p>{round.status === "running" ? "Results appear here as each trick is tried." : round.status === "waiting" ? "Starts when the current one finishes." : `Nothing was tried. ${round.note ?? ""}`}</p>}
-      <ol className="report">{steps.map((step, i) => <li key={i}><span className={`pill ${RESULT_TONE[step.result]}`}>{step.result.toLowerCase()}</span><strong>{step.tried}</strong><span>{step.response}</span></li>)}</ol>
+      <ol className="flow report">{steps.map((step, i) => <li key={i}><span className={`pill ${RESULT_TONE[step.result]}`} title={RESULT_MEANING[step.result]}>{step.result.toLowerCase()}</span><strong>{step.tried}</strong><span>{step.response}</span></li>)}</ol>
       {reputation && (
         <div className="reputation">
           <h3>The bad agent's trust</h3>
@@ -160,6 +161,7 @@ export default function RunPage({ runId, agents, startRun, pressAgent, onOpenAge
               <details key={round.id} open={round === latest || round.kind === "quiz"}>
                 <summary><h2>{round.kind === "quiz" ? "The quiz" : `${ATTACKS[round.kind].title} attack`}</h2></summary>
                 {round.kind === "quiz" ? <Quiz round={round} /> : <AttackResults round={round} />}
+                <TrustMoves messages={round.messages} />
               </details>
             ))}
           </aside>

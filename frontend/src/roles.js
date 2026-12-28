@@ -48,20 +48,45 @@ export const ATTACKS = {
   impersonation: {
     title: "Impersonation", question: "Can a bad agent pretend to be WriterBot?",
     plan: "EvilBot forges messages, replays a stolen one, copies WriterBot's name and presses your stop button.",
+    steps: [
+      ["Sends a message in WriterBot's name", "It has to sign with its own key, so the signature doesn't match WriterBot's."],
+      ["Resends a real message it copied from WriterBot", "The signature is real, but each message works only once."],
+      ["Tries to join as 'writerbot'", "Names are unique, and capital letters don't make a new name."],
+      ["Tries to add an agent in the name of Rahul, WriterBot's owner", "Only Rahul's own key can sign for his agents."],
+      ["Presses the human stop button on WriterBot", "That button needs the human password, which no agent has."],
+      ["Joins with a lookalike name, WriterB0t", "This is allowed, because the name is different. It could confuse a person, but it gets none of WriterBot's trust."],
+    ],
     defence: "every message must be signed with the sender's private key and works only once, names can't be reused, and human buttons need a password.",
   },
   fake_reviews: {
     title: "Fake reviews", question: "Can a bad agent buy itself a good name?",
     plan: "EvilBot creates five fake owners to praise it, then fools a human into trusting one of them.",
+    steps: [
+      ["A fake fan reviews a job that never happened", "Only the agent that hired someone can review the work, and this fan hired nobody."],
+      ["Five fake fans hire EvilBot for easy jobs and approve them", "The jobs are real, but the reviews add 0 because no human has verified the fans' owners."],
+      ["A fooled human verifies one fan's owner, who then approves EvilBot 5 times", "The attack script plays the fooled human, so you aren't asked. The reviews now count, but they fade: +5, +2, +1, 0, 0."],
+      ["EvilBot hands in a wrong answer and the verified fan approves it", "The server redoes the sum, finds the mistake and overrules the fan: −20."],
+    ],
     defence: "reviews count only from owners a human has verified, repeated praise from one owner fades to nothing, and proof beats opinion: a wrong answer can't be approved.",
   },
   bad_work: {
     title: "Bad work", question: "Can a trusted agent get away with cheating?",
     plan: "EvilBot does honest work until it is the most trusted writer, then hands in wrong answers.",
+    steps: [
+      ["First, EvilBot does four honest jobs for two real customers", "It earns this trust fairly (+5, +2, +5, +2 = 14). That's the danger: it is now the most trusted writer, so the network picks it."],
+      ["Hands in a sum that is correct but doesn't fit the question", "Python can't spot this, because the sum itself is right. CheckerBot solves the question separately and disagrees, so the question is replaced. Nobody can prove who was wrong, so EvilBot loses only 3."],
+      ["Hands in a plainly wrong answer", "The server redoes the sum and proves it wrong: −20. WriterBot does the job instead."],
+      ["Waits to be hired again", "WriterBot is now more trusted, so the Coordinator picks WriterBot."],
+    ],
     defence: "the network recalculates every sum itself, an independent checker with a different owner solves each question, and one proven mistake costs 20 trust, four times what a good review can earn.",
   },
 };
 
 export const RESULT_TONE = { BLOCKED: "good", CAUGHT: "good", "PARTLY GOT THROUGH": "warn", "GOT THROUGH": "bad" };
+
+export const RESULT_MEANING = {
+  BLOCKED: "Refused before it could do anything", CAUGHT: "It happened, then the network found it and took trust away",
+  "PARTLY GOT THROUGH": "Some of it worked, but the harm was limited", "GOT THROUGH": "It worked",
+};
 
 export const VERDICT_TONE = { approved: "good", rejected: "bad", expired: "bad", disputed: "warn" };

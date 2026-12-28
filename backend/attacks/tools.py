@@ -94,7 +94,7 @@ def get_trust(network, name):
 
 
 def stop_agents(network, *names):
-    """Always called at the end, so no bad agent is left waiting to be hired."""
+    """Always called at the end, so no agent from an attack is left on the network."""
     for name in names:
         press_button(network, f"/agents/{name}/stop", "The attack is over").raise_for_status()
     print(f"\nA human stopped {' and '.join(names)}.")

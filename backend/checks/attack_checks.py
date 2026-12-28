@@ -51,7 +51,7 @@ def run_checks():
         check_that("Bad work: never released, and EvilBot ends at 41",
                    bad_work == ([PARTLY, CAUGHT, BLOCKED], [50, 64, 41]))
         active = [a["name"] for a in network.get("/agents").json() if a["status"] == "active"]
-        check_that("No bad agent is left active", not any(name.startswith(("Evil", "WriterB0t")) for name in active))
+        check_that("No agent from an attack is left active", not any(name.startswith(("Evil", "WriterB0t", "Fan", "School")) for name in active))
 
     print("\n--- Starting runs from the website ---")
     check("Starting a run needs the password", network.post("/runs", json={"kind": "quiz"}), 401)

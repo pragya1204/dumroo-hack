@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef } from "react";
 import { BadgeCheck, Check, Clock, Hand, Lock, ShieldCheck, ShieldX, UserRound } from "lucide-react";
 import Avatar from "./Avatar.jsx";
-import { ATTACKS, SKILLS, TEAM, VERDICT_TONE, asMaths, roleOf } from "./roles.js";
+import { ATTACKS, RESULT_MEANING, RESULT_TONE, SKILLS, TEAM, VERDICT_TONE, asMaths, roleOf } from "./roles.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -64,7 +64,8 @@ const TRIES = {
 function request(task) {
   if (task?.skill === "check_quiz") return `Please solve ${plural(task.input.questions.length, "question")}. I've left out the answers, so you work alone.`;
   const topic = task?.input.topic ? ` about ${task.input.topic.toLowerCase()}` : "";
-  if (task?.input.avoid?.length) return `Please replace what we disagreed on: write ${plural(task.input.count, `new ${task.input.level} question`)}${topic}.`;
+  if (task?.input.avoid?.length) return `Please replace what we disagreed on: write ${plural(task.input.count, `new ${task.input.level ? `${task.input.level} ` : ""}question`)}${topic}.`;
+  if (!task?.input.level) return `Please write ${plural(task?.input.count ?? 1, "maths question")} from the saved practice set.`;
   return `Please write ${plural(task?.input.count ?? 1, `${task?.input.level ? `${task.input.level} ` : ""}maths question`)}${topic}.`;
 }
 
@@ -83,9 +84,6 @@ function Message({ message, task, onOpenAgent }) {
         <span className="blocked"><ShieldX size={17} /><span><strong>Blocked.</strong> {reason}.</span></span>
       </Bubble>
     );
-  }
-  if (action === "stop_agent" && data.note === "The attack is over") {
-    return <NetworkNote>{data.agent} was stopped automatically, because the attack is over.</NetworkNote>;
   }
   if (actor === "human") {
     if (action === "start_run") return <li className="human"><UserRound size={18} /><div><strong>You</strong> started: {reason}</div></li>;
@@ -128,7 +126,7 @@ function Joined({ messages }) {
   const names = messages.filter((m) => m.action === "register_agent").map((m) => m.data.agent);
   return (
     <li className="joined"><details>
-      <summary><BadgeCheck size={16} />{names.length ? `${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""} joined the network` : `A human verified ${messages.map((m) => m.data.owner).filter(Boolean).join(", ") || "an owner"}`}</summary>
+      <summary><BadgeCheck size={16} />{names.length ? `${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""} joined the network` : `${messages.some((m) => m.data.note?.startsWith("Simulated")) ? "The attack script, playing a fooled human," : "A human"} verified ${messages.map((m) => m.data.owner).filter(Boolean).join(", ") || "an owner"}`}</summary>
       <ul>{messages.map((m) => <li key={m.id}>{m.actor === "human" ? `A human verified ${m.data.owner}` : m.action === "register_agent" ? `${m.actor} signed for ${m.data.agent}` : `${m.actor} joined as an owner`}</li>)}</ul>
     </details></li>
   );
@@ -161,16 +159,33 @@ function Repeats({ messages, taskById, onOpenAgent }) {
   );
 }
 
+// Sums up one trick, right after the messages it caused.
+function Trick({ step, number, attack }) {
+  // Bad work starts with honest jobs, which aren't a trick, so its list has one more step.
+  const [, why] = attack.steps[number - 1 + (attack.steps[0][0].startsWith("First") ? 1 : 0)] ?? [];
+  return (
+    <li className={`trick ${RESULT_TONE[step.result]}`}>
+      <p><strong>Trick {number}</strong><span className={`pill ${RESULT_TONE[step.result]}`} title={RESULT_MEANING[step.result]}>{step.result.toLowerCase()}</span></p>
+      <h3>{step.tried}</h3>
+      <p>{why ?? step.response}</p>
+    </li>
+  );
+}
+
+const isCleanUp = (message) => message.action === "stop_agent" && message.data.note === "The attack is over";
+
 // Put joining messages, and repeated attack jobs, that follow each other into one item.
-function group(messages, taskById) {
+function group({ messages, report }, taskById) {
   const groups = [];
+  const tricks = (report?.steps ?? []).map((step, i) => ({ kind: "trick", step, number: i + 1 })).filter(({ step }) => step.last_log_id);
   for (const message of messages) {
+    while (tricks.length && tricks[0].step.last_log_id < message.id) groups.push(tricks.shift());
     const last = groups.at(-1);
-    const kind = isJoining(message) ? "joins" : isRepeat(message, taskById.get(message.data.task_id)) ? "repeats" : "single";
+    const kind = isJoining(message) ? "joins" : isCleanUp(message) ? "cleanup" : isRepeat(message, taskById.get(message.data.task_id)) ? "repeats" : "single";
     if (kind !== "single" && last?.kind === kind) last.messages.push(message);
     else groups.push({ kind, messages: [message] });
   }
-  return groups;
+  return [...groups, ...tricks];
 }
 
 export default function Chat({ rounds, tasks, onOpenAgent }) {
@@ -197,9 +212,11 @@ export default function Chat({ rounds, tasks, onOpenAgent }) {
       <li className="joined key-note"><BadgeCheck size={16} />means the network checked the sender's signature</li>
       {rounds.map((round) => (
         <Fragment key={round.id}>
-          {group(round.messages, taskById).map(({ kind, messages }) => {
+          {group(round, taskById).map(({ kind, messages, step, number }) => {
+            if (kind === "trick") return <Trick key={`trick${number}`} step={step} number={number} attack={ATTACKS[round.kind]} />;
             const [message] = messages;
             if (kind === "joins") return <Joined key={message.id} messages={messages} />;
+            if (kind === "cleanup") return <NetworkNote key={message.id}>The attack is over, so {plural(messages.length, "agent")} it used {messages.length === 1 ? "was" : "were"} stopped.</NetworkNote>;
             if (kind === "repeats") return <Repeats key={message.id} messages={messages} taskById={taskById} onOpenAgent={onOpenAgent} />;
             return <Message key={message.id} message={message} task={taskById.get(message.data.task_id)} onOpenAgent={onOpenAgent} />;
           })}

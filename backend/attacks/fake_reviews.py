@@ -24,7 +24,7 @@ def attack(network, report):
                    f"Trust changed by {gained:+d}, because no human has verified those owners",
                    BLOCKED if gained == 0 else GOT_THROUGH)
 
-        press_button(network, f"/owners/{fans[0].name}-owner/verify", "This person seemed real").raise_for_status()
+        press_button(network, f"/owners/{fans[0].name}-owner/verify", "Simulated mistake: the attack script pressed Verify, playing a human who was fooled").raise_for_status()
         gains = [do_task(fans[0], evil, "approved")["trust_change"] for _ in range(5)]
         report.add("Fool a human into verifying one fake owner, who then approves EvilBot 5 times",
                    f"The approvals added {', '.join(f'{gain:+d}' for gain in gains)}, because repeats count less",
@@ -42,4 +42,4 @@ def attack(network, report):
             evil.name, [before, before + sum(gains), get_trust(network, evil.name)],
             f"The Coordinator's search now skips it: {reason}." if reason else "It can still be hired.")
     finally:
-        stop_agents(network, evil.name)
+        stop_agents(network, evil.name, *(fan.name for fan in fans))

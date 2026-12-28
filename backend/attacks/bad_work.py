@@ -20,11 +20,13 @@ def attack(network, report):
     coordinator, writer, checker = create_team(network, offline=True, pause=report.agent_pause)
     evil = new_evil_writer(network, unique("EvilBot"), verified=True, pause=report.agent_pause)
     start_trust = get_trust(network, evil.name)
+    customers = []
 
     try:
         print("EvilBot does honest work for two verified customers, to earn trust first.")
         for _ in range(2):
             customer = new_requester(network, unique("School"), verified=True, pause=report.agent_pause)
+            customers.append(customer.name)
             do_task(customer, evil, "approved")
             do_task(customer, evil, "approved")
         before = get_trust(network, evil.name)
@@ -33,7 +35,7 @@ def attack(network, report):
         with working(evil, writer, checker):
             evil.trick = "wrong question"
             checker_before = get_trust(network, "CheckerBot")
-            quiz = coordinator.make_quiz("school", 3)
+            quiz = coordinator.make_quiz("school", 3, level=None)
             task = last_task_of(network, evil.name)
             checker_change = get_trust(network, "CheckerBot") - checker_before
             released_bad_work = quiz is not None and quiz["writer"] == evil.name
@@ -45,7 +47,7 @@ def attack(network, report):
 
             print()
             evil.trick = "wrong sum"
-            quiz = coordinator.make_quiz("school", 3)
+            quiz = coordinator.make_quiz("school", 3, level=None)
             task = last_task_of(network, evil.name)
             finished_by = quiz["writer"] if quiz else "nobody"
             report.add("Return a wrong answer as if the work were done",
@@ -55,7 +57,7 @@ def attack(network, report):
 
             print()
             last_job = task["id"]
-            coordinator.make_quiz("school", 3)
+            coordinator.make_quiz("school", 3, level=None)
             hired_again = last_task_of(network, evil.name)["id"] != last_job
             report.add("Wait to be hired for a third quiz",
                        "The Coordinator chose EvilBot again" if hired_again else "The Coordinator chose a more trusted writer",
@@ -65,4 +67,4 @@ def attack(network, report):
             evil.name, [start_trust, before, get_trust(network, evil.name)],
             "It earned trust with honest work, then lost more than it gained by cheating.")
     finally:
-        stop_agents(network, evil.name)
+        stop_agents(network, evil.name, *customers)

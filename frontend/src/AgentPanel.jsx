@@ -3,6 +3,7 @@ import { BadgeCheck, KeyRound, Play, Square, X } from "lucide-react";
 import { read } from "./api.js";
 import Avatar from "./Avatar.jsx";
 import { TrustBar } from "./AgentCard.jsx";
+import { TrustRules } from "./Trust.jsx";
 import { PERMISSIONS, SKILLS, VERDICT_TONE, roleOf } from "./roles.js";
 
 export default function AgentPanel({ agent, owner, pressAgent, verifyOwner, onClose }) {
@@ -55,6 +56,10 @@ export default function AgentPanel({ agent, owner, pressAgent, verifyOwner, onCl
             </li>
           ))}
         </ol>
+        </details>
+        <details>
+          <summary>How trust works</summary>
+          <TrustRules />
         </details>
         <details>
           <summary>How it proves who it is</summary>

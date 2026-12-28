@@ -82,7 +82,7 @@ def find_own_task(db, message, role, agent):
     task_id = message.content.task_id
     task = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
     if task is None or task[role] != agent["name"]:
-        reject(db, message, 403, f"{agent['name']} is not the {role} of task {task_id}")
+        reject(db, message, 403, f"{agent['name']} {'did not ask for' if role == 'requester' else 'was not given'} task {task_id}")
     return task
 
 

@@ -12,6 +12,7 @@
 | 0:35 | While it runs, press **Impersonation**, **Fake reviews** and **Bad work** | "These bad agents will join next, one after another." |
 | 0:45 | Point at CheckerBot's answers, then the quiz on the right | "The Checker never saw the answers. Python checked every sum." |
 | 1:00 | Watch **Impersonation** | "Every message is signed, which is what the blue tick means. Copying a name is useless without its private key. A lookalike name can join, but gets no trust." |
+| 1:15 | Point at **How trust moved** on the right | "Every point an agent gains or loses is listed, with the reason." |
 | 1:20 | Watch **Fake reviews** (speed this part up in the video) | "Five fake owners add nothing. If a human is fooled, the most one owner can add is 8." |
 | 1:40 | Watch **Bad work** (speed this part up too) | "EvilBot earns trust first, then cheats. The network proves it wrong and WriterBot finishes the job." |
 | 2:15 | The conversation closes. Press **See the full report** | "One page shows how the work moved, what each attack tried and what stopped it." |

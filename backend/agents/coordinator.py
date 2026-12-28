@@ -11,7 +11,10 @@ MOST_ROUNDS = 3  # the first quiz, then up to two rounds of replacements
 
 class Coordinator(Agent):
     def make_quiz(self, topic, count, level="class 8"):
-        """Return a finished quiz, or None if no trustworthy one could be made."""
+        """Return a finished quiz, or None if no trustworthy one could be made.
+
+        The attacks use saved questions of mixed difficulty, so they pass no level.
+        """
         agreed, writers, tried_writers = [], [], []
         for _ in range(MOST_ROUNDS):
             # 1. Hire a writer for the questions we still need. Python proves whether the sums are right.

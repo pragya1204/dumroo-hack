@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Printer, X } from "lucide-react";
 import Avatar from "./Avatar.jsx";
+import { TrustMoves } from "./Trust.jsx";
 import { ATTACKS, RESULT_TONE, SKILLS, VERDICT_TONE, asMaths } from "./roles.js";
 
 const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`;
@@ -37,6 +38,7 @@ function QuizRound({ round }) {
       <ol className="handovers">
         {steps.map((step, i) => <li key={i} className={step.tone === "bad" ? "was-blocked" : ""}>{step.who === "Human" ? <span className="human-dot">You</span> : <Avatar name={step.who} size={34} />}<span><strong>{step.who === "EvilBot" ? "Unknown sender" : step.who}</strong>{step.text}</span></li>)}
       </ol>
+      <TrustMoves messages={round.messages} />
       {quiz && <><h3>The questions</h3><ol className="questions">{quiz.questions.map((q, i) => <li key={i}>{q.question}<span>{asMaths(q.expression)} = <strong>{q.answer}</strong></span></li>)}</ol></>}
     </section>
   );
@@ -55,6 +57,7 @@ function AttackRound({ round }) {
           <tbody>{steps.map((step, i) => <tr key={i}><td>{step.tried}</td><td>{step.response}</td><td><span className={`pill ${RESULT_TONE[step.result]}`}>{step.result.toLowerCase()}</span></td></tr>)}</tbody>
         </table>
       )}
+      <TrustMoves messages={round.messages} />
       {steps.length > 0 && <p><strong>What protected us:</strong> {attack.defence}</p>}
       {reputation && <p><strong>Bad agent's trust: {reputation.scores.join(" → ")}.</strong> {reputation.note}</p>}
       {round.status !== "finished" && <p>This attack didn't finish. {round.note}</p>}

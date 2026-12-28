@@ -76,6 +76,8 @@ def make_quiz(network, round_id, run):
 
 def make_attack(network, round_id, run):
     def save(report):
+        for step in report.steps:  # so the chat can show each trick where it happened
+            step.setdefault("last_log_id", last_log_id())
         update_round(round_id, report=json.dumps({"steps": report.steps, "reputation": report.reputation}))
 
     title, attack = ATTACKS[run.kind]
