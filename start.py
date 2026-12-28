@@ -12,12 +12,12 @@ sys.path.insert(0, str(Path(__file__).parent / "backend"))
 import httpx2
 import uvicorn
 
-from agents.team import create_team
+from agents.team import create_rivals, create_team
 from human import NETWORK_URL, get_sign_in_link
 
 
 def open_website():
-    """Wait for the network, let the three agents join, then open the browser."""
+    """Wait for the network, let the agents join, then open the browser."""
     network = httpx2.Client(base_url=NETWORK_URL, timeout=30)
     for _ in range(60):
         try:
@@ -26,6 +26,7 @@ def open_website():
         except httpx2.TransportError:
             time.sleep(0.5)
     create_team(network, offline=True)
+    create_rivals(network, offline=True)
     webbrowser.open(get_sign_in_link())
 
 

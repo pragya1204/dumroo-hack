@@ -13,9 +13,11 @@ function handover(message) {
   const blocked = outcome === "rejected";
   if (blocked) return { who: data.unproven || actor === "unknown" ? "EvilBot" : actor, text: `${data.unproven ? `A message in ${actor}'s name` : "Its message"} was blocked: ${reason}.`, tone: "bad" };
   const skill = (SKILLS[data.skill] ?? "").toLowerCase();
+  if (action === "ask_network") return { who: actor, text: `Posted on the feed: “${data.text}”` };
+  if (action === "reply_to_post") return { who: actor, text: "Offered to help." };
   if (action === "find_partner") {
     const best = data.matches[0];
-    return { who: actor, text: `Asked the network who can ${skill}. ${best ? `Best match: ${best.name}, trust ${best.trust}, owned by ${best.owner}.` : "Nobody suitable was available."}` };
+    return { who: actor, text: `${data.post_id ? "Compared the offers." : `Asked the network who can ${skill}.`} ${best ? `Best match: ${best.name}, trust ${best.trust}, owned by ${best.owner}.` : "Nobody suitable was available."}` };
   }
   if (action === "offer_task") return { who: actor, text: `Passed the task to ${data.worker}, because it was ${data.why}.` };
   if (action === "accept_task") return { who: actor, text: "Accepted the task." };

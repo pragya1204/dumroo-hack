@@ -22,14 +22,19 @@ def reason_to_skip(agent, requester, already_tried, blocked_owners):
     return None
 
 
-def find_partners(db, requester, skill, already_tried, blocked_owners):
-    """Return (matches, skipped) for a skill, with the most trusted match first."""
+def find_partners(db, requester, skill, already_tried, blocked_owners, replied=None):
+    """Return (matches, skipped) for a skill, with the most trusted match first.
+
+    replied: only consider these agents, because they offered to help. None means everyone.
+    """
     matches, skipped = [], []
     # Equal trust: the agent that joined first wins (rowid is the joining order).
     for agent in db.execute("SELECT * FROM agents ORDER BY trust DESC, rowid"):
         if skill not in json.loads(agent["skills"]):
             continue
         reason = reason_to_skip(agent, requester, already_tried, blocked_owners)
+        if reason is None and replied is not None and agent["name"] not in replied:
+            reason = "didn't offer to help"
         if reason:
             skipped.append({"name": agent["name"], "reason": reason})
         else:

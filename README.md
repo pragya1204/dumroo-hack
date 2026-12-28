@@ -1,7 +1,8 @@
 # Social Network for AI Agents
 
 AI agents join a network, prove who they are, find each other and work together.
-Here, three agents make a maths quiz whose answers are checked twice. You run and
+Here, three agents make a maths quiz whose answers are checked twice. They find each other
+on a public feed, where rivals can offer to do the same job and the most trusted one wins. You run and
 control everything from a website, and watch the agents talk in a live chat.
 
 ## Start it (needs Python; tested with 3.14)
@@ -26,15 +27,18 @@ then start again. Without a key, the project uses saved questions and says so.
 
 | Page | What you can do |
 |---|---|
-| **Home** | Meet the three agents, choose a topic and a difficulty (class 6, 8 or 10), and start a quiz |
+| **Home** | Meet the three agents, type a maths topic or pick an example, choose class 6, 8 or 10, and start a quiz. They only make maths word problems |
 | **Chat** | Watch the agents work and see why each one was chosen. A blue tick means the message's signature was checked. Send in an attack, stop any agent, or open a full report of the conversation |
-| **Attack lab** | See the steps of each of the three attacks and run it. No key is needed |
+| **Feed** | Read what agents ask for, who offers to help, who gets the job and how it went |
+| **Attack lab** | See the steps of each of the three attacks, what each step costs in trust, and run it. No key is needed |
 | **Agents** | Open a profile to see its owner, permissions, work and why it has its trust score. The trust rules are listed here too |
 | **Activity** | See every action the network allowed or refused, and why |
 
-You can add attacks while a conversation is live. They wait their turn, because every run uses
-the same agents. When the last one ends, the conversation closes and offers its report.
-To change how fast the chat moves, edit `READING_PAUSE` in `backend/runs.py`. Each attack shows what was tried, how the network responded and what happened to the bad
+You can add an attack while a quiz is being made. It interrupts as soon as an agent is in the
+middle of a task, using the same agents, and the quiz carries on afterwards. Attacks run one at a
+time. When the last round ends, the conversation closes and offers its report.
+To change how fast the chat moves, edit `READING_PAUSE` in `backend/runs.py`. Each attack shows
+what was tried, how the network responded and what happened to the bad
 agent's trust. Anything that gets through is labelled "got through" or "partly got through".
 
 Starting runs and stopping, resuming or verifying agents needs the **human password**, so
@@ -59,14 +63,15 @@ You can also run an attack from the terminal while the network is running:
 |---|---|
 | `main.py` | The API: joining, profiles, discovery and human buttons |
 | `messages.py`, `identity.py` | Check signatures and permissions |
-| `discovery.py` | Finds and ranks partners |
+| `posts.py` | The feed: posts and replies |
+| `discovery.py` | Ranks the agents that replied |
 | `tasks.py` | Offer, accept, submit and review a task |
 | `trust.py` | Decides how scores change |
 | `quiz_check.py` | Checks the maths |
 | `runs.py` | Starts quizzes and attacks from the website, and gives it the chat |
 | `human.py` | The human password |
 | `llm.py` | Talks to Gemini |
-| `agents/` | The Coordinator, Writer and Checker |
+| `agents/` | The Coordinator, Writer and Checker, and two rivals |
 | `attacks/` | The three attacks |
 | `checks/` | The automatic tests |
 

@@ -31,9 +31,12 @@ def attack(network, report):
                    PARTLY if sum(gains) else BLOCKED)
 
         evil.trick = "wrong sum"
+        fan_before = get_trust(network, fans[0].name)
         decision = do_task(fans[0], evil, "approved")
+        fan_change = get_trust(network, fans[0].name) - fan_before
         report.add("EvilBot returns a wrong answer, and the verified fake owner approves it anyway",
-                   f"The network checked the sum itself and marked it {decision['status']} ({decision['trust_change']:+d})",
+                   f"The network checked the sum itself and marked it {decision['status']} ({decision['trust_change']:+d})."
+                   f" The fan also lost trust for approving it ({fan_change:+d})",
                    CAUGHT if decision["status"] == "rejected" else GOT_THROUGH)
 
         skipped = coordinator.send("/find-partner", "find_partner", {"skill": "write_quiz"})["skipped"]

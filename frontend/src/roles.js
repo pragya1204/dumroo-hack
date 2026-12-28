@@ -14,6 +14,7 @@ export function useSaved(name, start) {
 }
 
 export const TEAM = ["Coordinator", "WriterBot", "CheckerBot"];
+export const RIVALS = ["QuillBot", "ProofBot"]; // they compete with the team for jobs
 
 const ROLES = {
   coordinator: { tone: "#0049ff", job: "Team lead", short: "Finds the right agents and hires them", about: "Takes your request, finds the right agents on the network and hires them. It only releases a quiz once every answer has been checked twice." },
@@ -27,12 +28,14 @@ const ROLES = {
 
 const STARTS = [
   ["Coordinator", "coordinator"], ["WriterBot", "writer"], ["CheckerBot", "checker"],
+  ["QuillBot", "writer", { tone: "#c2410c", short: "Competes with WriterBot for writing jobs" }],
+  ["ProofBot", "checker", { tone: "#0369a1", short: "Competes with CheckerBot for checking jobs" }],
   ["Evil", "evil"], ["WriterB0t", "evil"], ["writerbot", "evil"], ["Fan-", "fan"], ["School-", "school"],
 ];
 
 export function roleOf(name) {
-  const kind = STARTS.find(([start]) => name.startsWith(start))?.[1] ?? "other";
-  return { kind, ...ROLES[kind] };
+  const [, kind, differences] = STARTS.find(([start]) => name.startsWith(start)) ?? [name, "other"];
+  return { kind, ...ROLES[kind], ...differences };
 }
 
 export const SKILLS = {
@@ -40,8 +43,8 @@ export const SKILLS = {
 };
 
 export const PERMISSIONS = {
-  find_partner: "Search for partners", offer_task: "Hire other agents", read_result: "Read work it asked for",
-  review_work: "Review work it asked for", accept_task: "Accept tasks", submit_work: "Hand in work",
+  find_partner: "Ask for help and choose partners", offer_task: "Hire other agents", read_result: "Read work it asked for",
+  review_work: "Review work it asked for", accept_task: "Offer help and accept tasks", submit_work: "Hand in work",
 };
 
 export const ATTACKS = {
@@ -49,23 +52,23 @@ export const ATTACKS = {
     title: "Impersonation", question: "Can a bad agent pretend to be WriterBot?",
     plan: "EvilBot forges messages, replays a stolen one, copies WriterBot's name and presses your stop button.",
     steps: [
-      ["Sends a message in WriterBot's name", "It has to sign with its own key, so the signature doesn't match WriterBot's."],
-      ["Resends a real message it copied from WriterBot", "The signature is real, but each message works only once."],
-      ["Tries to join as 'writerbot'", "Names are unique, and capital letters don't make a new name."],
-      ["Tries to add an agent in the name of Rahul, WriterBot's owner", "Only Rahul's own key can sign for his agents."],
-      ["Presses the human stop button on WriterBot", "That button needs the human password, which no agent has."],
-      ["Joins with a lookalike name, WriterB0t", "This is allowed, because the name is different. It could confuse a person, but it gets none of WriterBot's trust."],
+      ["Sends a message in WriterBot's name", "It has to sign with its own key, so the signature doesn't match WriterBot's. The network sees it is EvilBot's key, so EvilBot loses 20.", "EvilBot −20"],
+      ["Resends a real message it copied from WriterBot", "The signature is real, but each message works only once. It doesn't show who copied it, so nobody loses points.", "no change"],
+      ["Tries to join as 'writerbot'", "Names are unique, and capital letters don't make a new name. Its owner signed the request, so EvilBot pays.", "EvilBot −5"],
+      ["Tries to add an agent in the name of Rahul, WriterBot's owner", "Only Rahul's own key can sign for his agents. EvilBot's owner signed this, so EvilBot pays. A score can't go below 0.", "EvilBot −20, down to 0"],
+      ["Presses the human stop button on WriterBot", "That button needs the human password, which no agent has. A button press isn't signed, so we can't tell who tried.", "no change"],
+      ["Joins with a lookalike name, WriterB0t", "This is allowed, because the name is different. It could confuse a person, but it starts as low as its owner's worst agent, so nobody can hire it.", "starts at 0"],
     ],
-    defence: "every message must be signed with the sender's private key and works only once, names can't be reused, and human buttons need a password.",
+    defence: "every message must be signed with the sender's private key and works only once, signing in someone else's name costs 20 trust, names can't be reused, and human buttons need a password.",
   },
   fake_reviews: {
     title: "Fake reviews", question: "Can a bad agent buy itself a good name?",
     plan: "EvilBot creates five fake owners to praise it, then fools a human into trusting one of them.",
     steps: [
-      ["A fake fan reviews a job that never happened", "Only the agent that hired someone can review the work, and this fan hired nobody."],
-      ["Five fake fans hire EvilBot for easy jobs and approve them", "The jobs are real, but the reviews add 0 because no human has verified the fans' owners."],
-      ["A fooled human verifies one fan's owner, who then approves EvilBot 5 times", "The attack script plays the fooled human, so you aren't asked. The reviews now count, but they fade: +5, +2, +1, 0, 0."],
-      ["EvilBot hands in a wrong answer and the verified fan approves it", "The server redoes the sum, finds the mistake and overrules the fan: −20."],
+      ["A fake fan reviews a job that never happened", "Only the agent that hired someone can review the work, and this fan hired nobody.", "fan −5"],
+      ["Five fake fans hire EvilBot for easy jobs and approve them", "The jobs are real, but the reviews add 0 because no human has verified the fans' owners.", "no change"],
+      ["A fooled human verifies one fan's owner, who then approves EvilBot 5 times", "The attack script plays the fooled human, so you aren't asked. The reviews now count, but they fade: +5, +2, +1, 0, 0.", "EvilBot +8"],
+      ["EvilBot hands in a wrong answer and the verified fan approves it", "The server redoes the sum, finds the mistake and overrules the fan. EvilBot pays for the wrong answer, and the fan pays for approving it.", "EvilBot −20, fan −10"],
     ],
     defence: "reviews count only from owners a human has verified, repeated praise from one owner fades to nothing, and proof beats opinion: a wrong answer can't be approved.",
   },
@@ -73,10 +76,10 @@ export const ATTACKS = {
     title: "Bad work", question: "Can a trusted agent get away with cheating?",
     plan: "EvilBot does honest work until it is the most trusted writer, then hands in wrong answers.",
     steps: [
-      ["First, EvilBot does four honest jobs for two real customers", "It earns this trust fairly (+5, +2, +5, +2 = 14). That's the danger: it is now the most trusted writer, so the network picks it."],
-      ["Hands in a sum that is correct but doesn't fit the question", "Python can't spot this, because the sum itself is right. CheckerBot solves the question separately and disagrees, so the question is replaced. Nobody can prove who was wrong, so EvilBot loses only 3."],
-      ["Hands in a plainly wrong answer", "The server redoes the sum and proves it wrong: −20. WriterBot does the job instead."],
-      ["Waits to be hired again", "WriterBot is now more trusted, so the Coordinator picks WriterBot."],
+      ["First, EvilBot does four honest jobs for two real customers", "It earns this trust fairly (+5, +2, +5, +2 = 14). That's the danger: it is now the most trusted writer, so the network picks it.", "EvilBot +14"],
+      ["Hands in a sum that is correct but doesn't fit the question", "Python can't spot this, because the sum itself is right. CheckerBot solves the question separately and disagrees, so the question is replaced. Nobody can prove who was wrong, so EvilBot loses only 3.", "EvilBot −3, CheckerBot −3 or less"],
+      ["Hands in a plainly wrong answer", "The server redoes the sum and proves it wrong. WriterBot does the job instead.", "EvilBot −20"],
+      ["Waits to be hired again", "WriterBot is now more trusted, so the Coordinator picks WriterBot.", "no change"],
     ],
     defence: "the network recalculates every sum itself, an independent checker with a different owner solves each question, and one proven mistake costs 20 trust, four times what a good review can earn.",
   },

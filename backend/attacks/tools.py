@@ -46,6 +46,8 @@ class Report:
 class EvilWriter(Worker):
     """A writer that can cheat. `trick` is None (honest for now), "wrong sum" or "wrong question"."""
 
+    skill = "write_quiz"
+    pitch = "Pick me! I'm the most trusted writer here."
     trick = None
 
     def do_work(self, task_input):

@@ -17,9 +17,9 @@ from pydantic import BaseModel, Field
 
 from database import add_log, open_database
 from discovery import reason_to_skip
-from messages import SignedMessage, check_agent_message, find_agent, reject
+from messages import SignedMessage, check_agent_message, find_agent, reject, reject_rule_breaker
 from quiz_check import find_input_problem
-from trust import TIME_LIMIT, apply_change, judge
+from trust import TIME_LIMIT, apply_change, judge, punish
 
 REVIEWED = ("approved", "rejected", "disputed")
 
@@ -33,6 +33,7 @@ class OfferDetails(BaseModel):
     skill: str = Field(max_length=40)
     input: dict
     reason: str = Field(max_length=300)  # why this worker was chosen
+    post_id: int | None = None  # the post it replied to, if there was one
 
 
 class Offer(SignedMessage):
@@ -82,7 +83,8 @@ def find_own_task(db, message, role, agent):
     task_id = message.content.task_id
     task = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
     if task is None or task[role] != agent["name"]:
-        reject(db, message, 403, f"{agent['name']} {'did not ask for' if role == 'requester' else 'was not given'} task {task_id}")
+        claim = "did not ask for" if role == "requester" else "was not given"
+        reject_rule_breaker(db, message, 403, f"{agent['name']} {claim} task {task_id}", [agent])
     return task
 
 
@@ -138,6 +140,7 @@ def offer_task(message: Offer):
             "INSERT INTO tasks (requester, worker, skill, input, changed_at) VALUES (?, ?, ?, ?, ?)",
             (requester["name"], worker["name"], offer.skill, json.dumps(offer.input), int(time.time())),
         ).lastrowid
+        db.execute("UPDATE posts SET task_id = ? WHERE id = ? AND author = ?", (task_id, offer.post_id, requester["name"]))
         add_log(db, requester["name"], message.action, "accepted",
                 f"Task {task_id} ({offer.skill}) offered to {worker['name']}. Why: {offer.reason}",
                 task_id=task_id, worker=worker["name"], skill=offer.skill, why=offer.reason)
@@ -201,12 +204,16 @@ def review_work(message: Review):
         db.execute("UPDATE tasks SET trust_change = ? WHERE id = ?", (change, task["id"]))
         trust = apply_change(db, worker, change, f"Task {task['id']} was {verdict}: {why}")
 
+        caught = []
+        if verdict == "rejected" and review.verdict == "approved":  # it vouched for work that is wrong
+            caught = punish(db, [requester], "vouched", f"it approved task {task['id']}, which the network proved wrong")
+
         overruled = f" (the reviewer said {review.verdict})" if verdict != review.verdict else ""
         add_log(db, requester["name"], message.action, "accepted",
                 f"Task {task['id']} by {worker['name']} {verdict}{overruled}: {review.reason}."
                 f" Trust {change:+d}, now {trust}, because {why}",
                 task_id=task["id"], worker=worker["name"], verdict=verdict, reviewer_said=review.verdict,
-                note=review.reason, trust_change=change, trust=trust, why=why)
+                note=review.reason, trust_change=change, trust=trust, why=why, caught=caught)
         return {"status": verdict, "trust_change": change, "trust": trust}
 
 

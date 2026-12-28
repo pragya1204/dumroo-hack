@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-from checks.tools import check, network, press
+from checks.tools import check, check_that, network, press
 from identity import create_keys, create_signed_message
 
 
@@ -62,3 +62,22 @@ def run_checks():
 
     message = create_signed_message("WriterBot", "accept_task", {}, bot_private)
     check("Resumed WriterBot is accepted again", network.post("/tasks/accept", json=message), 200)
+
+    print("\n--- Forged signatures ---")
+    # WriterBot has 35, because it broke a rule above. EvilBot has the same owner, so it starts at 35 too.
+    trust = lambda name: network.get(f"/agents/{name}").json()["trust"]
+    message = create_signed_message("Priya", "register_agent", evil_profile, priya_private)
+    check("Priya really does register EvilBot", network.post("/agents", json=message), 201)
+
+    forged = create_signed_message("WriterBot", "accept_task", {}, stranger_private)
+    check("EvilBot signs a message as WriterBot", network.post("/tasks/accept", json=forged), 401)
+    check_that("EvilBot loses 20 trust, and WriterBot loses none", (trust("EvilBot"), trust("WriterBot")) == (15, 35))
+
+    network.post("/tasks/accept", json=forged)
+    network.post("/tasks/accept", json={**forged, "signature": forged["signature"].upper()})
+    check_that("Sending the same forged message again doesn't punish EvilBot twice", trust("EvilBot") == 15)
+
+    message = create_signed_message("WriterBot", "accept_task", {}, create_keys()[0])
+    check("A message signed with an unknown key is refused", network.post("/tasks/accept", json=message), 401)
+    check_that("Nobody is punished for it, because we can't tell who signed it",
+               (trust("EvilBot"), trust("WriterBot")) == (15, 35))

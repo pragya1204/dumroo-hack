@@ -17,6 +17,9 @@ Example: ["(48 - 12) / 6", "sqrt(17 ** 2 - 8 ** 2)"]
 
 
 class Checker(Worker):
+    skill = "check_quiz"
+    pitch = "I can solve these on my own. Don't show me the answers."
+
     def __init__(self, name, private_key, network, offline):
         super().__init__(name, private_key, network)
         self.offline = offline

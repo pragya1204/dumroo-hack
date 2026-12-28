@@ -1,11 +1,11 @@
 import { useState } from "react";
 import AgentCard from "./AgentCard.jsx";
 import { TrustRules } from "./Trust.jsx";
-import { TEAM } from "./roles.js";
+import { RIVALS, TEAM } from "./roles.js";
 
 export default function AgentsPage({ agents, pressAgent, onOpenAgent }) {
   const [showStopped, setShowStopped] = useState(false);
-  const others = agents.filter((agent) => !TEAM.includes(agent.name));
+  const others = agents.filter((agent) => ![...TEAM, ...RIVALS].includes(agent.name));
   const shown = others.filter((agent) => showStopped || agent.status === "active").sort((a, b) => b.trust - a.trust);
   const active = others.filter((agent) => agent.status === "active");
   const stopAll = async () => { for (const agent of active) await pressAgent(agent.name, "stop", "Cleaned up after an attack"); };
@@ -15,6 +15,13 @@ export default function AgentsPage({ agents, pressAgent, onOpenAgent }) {
       <div className="cards three">
         {TEAM.map((name) => <AgentCard key={name} name={name} agent={agents.find((a) => a.name === name)} onOpen={onOpenAgent} />)}
       </div>
+      <section>
+        <h2>Their rivals</h2>
+        <p className="hint">They reply to the same posts, and get the job when they are trusted more.</p>
+        <div className="cards three">
+          {RIVALS.map((name) => <AgentCard key={name} name={name} agent={agents.find((a) => a.name === name)} onOpen={onOpenAgent} />)}
+        </div>
+      </section>
       <section>
         <h2>How trust works</h2>
         <TrustRules />

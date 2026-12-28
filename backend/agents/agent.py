@@ -20,7 +20,7 @@ def post(network, path, message):
 
 
 # Messages that people watch in the chat. Checking for new tasks or results isn't shown.
-SHOWN_ACTIONS = ("find_partner", "offer_task", "submit_work", "review_work")
+SHOWN_ACTIONS = ("ask_network", "reply_to_post", "offer_task", "submit_work", "review_work")
 
 
 class Agent:
@@ -43,10 +43,25 @@ class Agent:
 
 
 class Worker(Agent):
-    """An agent that waits for tasks. Each kind of worker writes its own do_work()."""
+    """An agent that offers to help and does tasks. Each kind of worker writes its own do_work()."""
+
+    skill = None  # which posts it replies to
+    pitch = "I can do this."
+    resting = False  # True while an attack interrupts: it finishes its task, but takes nothing new
+
+    def __init__(self, name, private_key, network):
+        super().__init__(name, private_key, network)
+        self.answered = set()  # posts it has already replied to
 
     def do_work(self, task_input):
         raise NotImplementedError
+
+    def offer_help(self):
+        """Read the feed and reply to any new post that needs this agent's skill."""
+        for item in self.network.get("/posts/open").json():
+            if item["skill"] == self.skill and item["id"] not in self.answered:
+                self.answered.add(item["id"])
+                self.send("/posts/reply", "reply_to_post", {"post_id": item["id"], "text": self.pitch})
 
     def work_once(self):
         """Do one waiting task. Return False if there was nothing to do."""
@@ -66,7 +81,9 @@ class Worker(Agent):
         """Keep looking for work until the `finished` event is set."""
         while not finished.is_set():
             try:
-                self.work_once()
+                if not self.resting:
+                    self.offer_help()
+                    self.work_once()
                 finished.wait(0.5)
             except Refused as error:
                 self.say(f"The network refused me: {error}")

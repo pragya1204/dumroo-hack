@@ -1,7 +1,7 @@
-"""Decides how much trust an agent gains or loses when its work is reviewed.
+"""Decides how much trust an agent gains or loses, for its work and for cheating.
 
 The main idea: proof always counts, but opinions must be earned.
-- Proof is something the network checks itself, such as a wrong sum.
+- Proof is something the network checks itself, such as a wrong sum or a forged signature.
 - An opinion is what another agent says. It counts only if that agent's owner was
   verified by a human and is not also the worker's owner, and it fades when repeated.
 """
@@ -13,7 +13,14 @@ TIME_LIMIT = 90  # seconds a worker has before its task can expire
 VERIFIED_START = 50
 UNVERIFIED_START = 40
 
-CHANGES = {"approved": 5, "disputed": -3, "expired": -5, "rejected": -20}
+CHANGES = {
+    # When work is reviewed, the worker's trust changes:
+    "approved": 5, "disputed": -3, "expired": -5, "rejected": -20,
+    # When the network can prove who cheated, the cheat loses trust:
+    "forged": -20,     # signed a message in someone else's name
+    "vouched": -10,    # approved work that was proven wrong
+    "broke_rule": -5,  # tried something it isn't allowed to do
+}
 
 
 def starting_trust(db, owner):
@@ -88,3 +95,14 @@ def apply_change(db, agent, change, reason):
     db.execute("UPDATE agents SET trust = ? WHERE name = ?", (trust, agent["name"]))
     add_history(db, agent["name"], change, trust, reason)
     return trust
+
+
+def punish(db, agents, offence, why):
+    """Take trust from agents that were proven to cheat. Return what each one lost."""
+    caught = []
+    for agent in agents:
+        change = max(CHANGES[offence], -agent["trust"])  # a score can't go below 0
+        if change:
+            trust = apply_change(db, agent, change, f"Caught: {why}")
+            caught.append({"agent": agent["name"], "trust_change": change, "trust": trust, "why": why})
+    return caught

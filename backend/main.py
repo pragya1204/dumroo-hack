@@ -16,11 +16,14 @@ from human import get_sign_in_link, require_human
 from messages import (
     NAME_RULE,
     SignedMessage,
+    agents_of,
     check_agent_message,
     check_message,
     find_agent,
     reject,
+    reject_rule_breaker,
 )
+from posts import close_post, router as posts_router
 from runs import end_unfinished_rounds, router as runs_router
 from tasks import cancel_open_tasks, router as tasks_router
 from trust import add_history, starting_trust
@@ -34,6 +37,7 @@ async def on_start(app):
 
 
 app = FastAPI(title="Social Network for AI Agents", lifespan=on_start)
+app.include_router(posts_router)
 app.include_router(tasks_router)
 app.include_router(runs_router)
 
@@ -65,6 +69,7 @@ class PartnerSearch(BaseModel):
     skill: str = Field(max_length=40)
     already_tried: list[str] = []   # agents to leave out
     independent_of: list[str] = []  # leave out every agent that shares an owner with these
+    post_id: int | None = None      # choose only from the agents that replied to this post
 
 
 class PartnerRequest(SignedMessage):
@@ -137,7 +142,10 @@ def register_agent(message: AgentRegistration):
                 ),
             )
         except sqlite3.IntegrityError:
-            reject(db, message, 409, f"The agent name {new_agent.name} is already taken")
+            taken = f"The agent name {new_agent.name} is already taken"
+            if find_agent(db, new_agent.name)["owner"] != owner["name"]:  # a copy of somebody else's agent
+                reject_rule_breaker(db, message, 409, taken, agents_of(db, owner["name"]))
+            reject(db, message, 409, taken)
         add_history(db, new_agent.name, None, trust, trust_reason)
         add_log(db, owner["name"], message.action, "accepted", f"Owner signed for {new_agent.name}", agent=new_agent.name)
         return to_profile(find_agent(db, new_agent.name))
@@ -180,10 +188,11 @@ def find_partner(message: PartnerRequest):
         requester = check_agent_message(db, message)
         already_tried = [a["name"] for a in find_named_agents(db, message, search.already_tried)]
         blocked_owners = [a["owner"] for a in find_named_agents(db, message, search.independent_of)]
-        matches, skipped = find_partners(db, requester, search.skill, already_tried, blocked_owners)
+        replied = None if search.post_id is None else close_post(db, message, search.post_id, requester)
+        matches, skipped = find_partners(db, requester, search.skill, already_tried, blocked_owners, replied)
         reason = describe_search(search.skill, matches, skipped)
         add_log(db, requester["name"], message.action, "accepted", reason,
-                skill=search.skill, matches=matches, skipped=skipped)
+                skill=search.skill, matches=matches, skipped=skipped, post_id=search.post_id)
         return {"matches": matches, "skipped": skipped}
 
 

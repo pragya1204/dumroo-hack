@@ -1,7 +1,8 @@
-import { Fragment, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { BadgeCheck, Check, Clock, Hand, Lock, ShieldCheck, ShieldX, UserRound } from "lucide-react";
 import Avatar from "./Avatar.jsx";
-import { ATTACKS, RESULT_MEANING, RESULT_TONE, SKILLS, TEAM, VERDICT_TONE, asMaths, roleOf } from "./roles.js";
+import { Cost } from "./Trust.jsx";
+import { ATTACKS, RESULT_MEANING, RESULT_TONE, RIVALS, SKILLS, TEAM, VERDICT_TONE, asMaths, roleOf } from "./roles.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -33,15 +34,21 @@ const NetworkNote = ({ tone = "", icon: Icon = ShieldCheck, children }) => (
   <li className={`note ${tone}`}><Icon size={18} /><div>{children}</div></li>
 );
 
+// The agents that were proven to cheat, and what it cost them.
+const Caught = ({ agents = [] }) => agents.map(({ agent, trust, trust_change, why }) => (
+  <NetworkNote key={agent} tone="bad" icon={ShieldX}><strong>{agent}'s trust {trust_change}, now {trust}.</strong> Because {why}.</NetworkNote>
+));
+
 // Shows how the network picked a partner, and why the others were passed over.
 function Choice({ data, onOpenAgent }) {
   const [best, ...others] = data.matches;
-  const skipped = data.skipped.filter((agent) => agent.reason !== "stopped by a human" || TEAM.includes(agent.name));
-  const passedOver = [...others.map((agent) => `${agent.name}: suitable, but trust is ${agent.trust}`), ...skipped.map((agent) => `${agent.name}: ${agent.reason}`)];
+  const skipped = data.skipped.filter((agent) => agent.reason !== "stopped by a human" || [...TEAM, ...RIVALS].includes(agent.name));
+  const offered = Boolean(data.post_id);
+  const passedOver = [...others.map((agent) => `${agent.name}: ${agent.trust === best.trust ? "the same trust, but it joined the network later" : `trust is only ${agent.trust}`}`), ...skipped.map((agent) => `${agent.name}: ${agent.reason}`)];
   const reasons = best && [
-    `Its skill matches: ${(SKILLS[data.skill] ?? data.skill).toLowerCase()}`,
+    `${offered ? "It offered to help, and its" : "Its"} skill matches: ${(SKILLS[data.skill] ?? data.skill).toLowerCase()}`,
     `Trust ${best.trust}, above the minimum of 30`,
-    others.length ? `The most trusted of ${data.matches.length} suitable agents` : "The only suitable agent on the network right now",
+    others.length ? `The most trusted of ${data.matches.length} ${offered ? "that offered" : "suitable agents"}` : `The only suitable agent ${offered ? "that offered" : "on the network right now"}`,
     data.skill === "check_quiz" && `Owned by ${best.owner}, who doesn't own the writer, so it's independent`,
   ].filter(Boolean);
   return (
@@ -57,6 +64,7 @@ function Choice({ data, onOpenAgent }) {
 }
 
 const TRIES = {
+  ask_network: "post on the feed", reply_to_post: "reply to a post",
   human_button: "press a human-only button", accept_task: "accept a task", submit_work: "hand in work", offer_task: "hire an agent",
   register_agent: "register an agent", register_owner: "register an owner", find_partner: "search for a partner", read_result: "read a result", review_work: "review work",
 };
@@ -77,12 +85,16 @@ function Message({ message, task, onOpenAgent }) {
 
   if (outcome === "rejected") {
     const hidden = actor === "unknown" || data.unproven; // we can't know who really sent it
-    const label = actor === "unknown" ? "Someone without the human password" : data.unproven ? `Someone claiming to be ${actor}` : actor;
+    const forger = data.unproven && data.caught?.[0]?.agent; // its own key signed this forged message
+    const label = forger ? `${forger}, claiming to be ${actor}` : actor === "unknown" ? "Someone without the human password" : data.unproven ? `Someone claiming to be ${actor}` : actor;
     return (
-      <Bubble {...bubble} name={hidden ? "EvilBot" : actor} label={label} tone="bad">
-        Tried to {TRIES[action] ?? action.replaceAll("_", " ")}.
-        <span className="blocked"><ShieldX size={17} /><span><strong>Blocked.</strong> {reason}.</span></span>
-      </Bubble>
+      <>
+        <Bubble {...bubble} name={forger || (hidden ? "EvilBot" : actor)} label={label} tone="bad">
+          Tried to {TRIES[action] ?? action.replaceAll("_", " ")}.
+          <span className="blocked"><ShieldX size={17} /><span><strong>Blocked.</strong> {reason}.</span></span>
+        </Bubble>
+        <Caught agents={data.caught} />
+      </>
     );
   }
   if (actor === "human") {
@@ -90,7 +102,10 @@ function Message({ message, task, onOpenAgent }) {
     const did = { stop_agent: `stopped ${data.agent}`, resume_agent: `resumed ${data.agent}`, verify_owner: `verified the owner ${data.owner}` }[action];
     return <li className="human"><Hand size={18} /><div><strong>Human</strong> {did}. {data.note}</div></li>;
   }
+  if (action === "ask_network") return <Bubble {...bubble} mine to="everyone">{data.text}</Bubble>;
+  if (action === "reply_to_post") return <Bubble {...bubble}>{data.text}</Bubble>;
   if (action === "find_partner") {
+    if (data.post_id) return <Choice data={data} onOpenAgent={onOpenAgent} />;
     return (
       <>
         <Bubble {...bubble} mine>Who can {data.skill === "check_quiz" ? "solve and check" : "write"} a maths quiz?</Bubble>
@@ -114,6 +129,7 @@ function Message({ message, task, onOpenAgent }) {
           {overruled && <><strong>{data.verdict === "rejected" ? "The approval was overruled, because the work is wrong." : "There's no proof this work is wrong, so it only counts as disputed."}</strong> </>}
           <strong>{data.worker}'s trust {data.trust_change === 0 ? `stays at ${data.trust}` : `${data.trust_change > 0 ? "+" : ""}${data.trust_change}, now ${data.trust}`}.</strong> Because {data.why}.
         </NetworkNote>
+        <Caught agents={data.caught} />
       </>
     );
   }
@@ -162,12 +178,13 @@ function Repeats({ messages, taskById, onOpenAgent }) {
 // Sums up one trick, right after the messages it caused.
 function Trick({ step, number, attack }) {
   // Bad work starts with honest jobs, which aren't a trick, so its list has one more step.
-  const [, why] = attack.steps[number - 1 + (attack.steps[0][0].startsWith("First") ? 1 : 0)] ?? [];
+  const [, why, cost] = attack.steps[number - 1 + (attack.steps[0][0].startsWith("First") ? 1 : 0)] ?? [];
   return (
     <li className={`trick ${RESULT_TONE[step.result]}`}>
       <p><strong>Trick {number}</strong><span className={`pill ${RESULT_TONE[step.result]}`} title={RESULT_MEANING[step.result]}>{step.result.toLowerCase()}</span></p>
       <h3>{step.tried}</h3>
       <p>{why ?? step.response}</p>
+      {cost && <Cost cost={cost} />}
     </li>
   );
 }
@@ -188,6 +205,20 @@ function group({ messages, report }, taskById) {
   return [...groups, ...tricks];
 }
 
+// Put everything in the order it happened, because an attack can interrupt a quiz.
+const LAST = Number.MAX_SAFE_INTEGER;
+
+function inOrder(rounds, taskById) {
+  return rounds.flatMap((round) => {
+    const items = group(round, taskById).map((item) => ({ ...item, at: item.kind === "trick" ? item.step.last_log_id + 0.5 : item.messages[0].id }));
+    if (round.interrupted) items.unshift({ kind: "interrupt", at: round.first_log_id - 0.5 });
+    if (round.status === "waiting") items.push({ kind: "waiting", at: LAST });
+    if (["stopped", "failed"].includes(round.status)) items.push({ kind: "ended", at: round.last_log_id ? round.last_log_id + 0.6 : LAST });
+    else if (round.interrupted && round.status === "finished") items.push({ kind: "resume", at: round.last_log_id + 0.6 });
+    return items.map((item) => ({ ...item, round }));
+  }).sort((a, b) => a.at - b.at);
+}
+
 export default function Chat({ rounds, tasks, onOpenAgent }) {
   const list = useRef(null);
   const following = useRef(true);
@@ -199,6 +230,7 @@ export default function Chat({ rounds, tasks, onOpenAgent }) {
     if (following.current && list.current) list.current.scrollTo({ top: list.current.scrollHeight, behavior: lastTop.current ? "smooth" : "instant" });
   }, [size]);
 
+  const quizRunning = rounds.some((round) => round.kind === "quiz" && round.status === "running");
   const busy = rounds.some((round) => round.status === "running") && tasks.find((task) => task.status === "accepted");
   return (
     <ol className="chat" ref={list} aria-live="polite" tabIndex={0} aria-label="Agent conversation"
@@ -210,20 +242,19 @@ export default function Chat({ rounds, tasks, onOpenAgent }) {
         lastTop.current = box.scrollTop;
       }}>
       <li className="joined key-note"><BadgeCheck size={16} />means the network checked the sender's signature</li>
-      {rounds.map((round) => (
-        <Fragment key={round.id}>
-          {group(round, taskById).map(({ kind, messages, step, number }) => {
-            if (kind === "trick") return <Trick key={`trick${number}`} step={step} number={number} attack={ATTACKS[round.kind]} />;
-            const [message] = messages;
-            if (kind === "joins") return <Joined key={message.id} messages={messages} />;
-            if (kind === "cleanup") return <NetworkNote key={message.id}>The attack is over, so {plural(messages.length, "agent")} it used {messages.length === 1 ? "was" : "were"} stopped.</NetworkNote>;
-            if (kind === "repeats") return <Repeats key={message.id} messages={messages} taskById={taskById} onOpenAgent={onOpenAgent} />;
-            return <Message key={message.id} message={message} task={taskById.get(message.data.task_id)} onOpenAgent={onOpenAgent} />;
-          })}
-          {round.status === "waiting" && <NetworkNote icon={Clock}><strong>{round.kind === "quiz" ? round.title : `${ATTACKS[round.kind].title} attack`} is waiting.</strong> It starts when the work before it finishes.</NetworkNote>}
-          {["stopped", "failed"].includes(round.status) && <NetworkNote tone="warn" icon={Hand}><strong>This part was {round.status === "failed" ? "cut short" : "stopped"}.</strong> {round.note}</NetworkNote>}
-        </Fragment>
-      ))}
+      {inOrder(rounds, taskById).map(({ kind, messages, step, number, round }) => {
+        const key = `${round.id}-${kind}-${number ?? messages?.[0].id ?? ""}`;
+        const title = round.kind === "quiz" ? round.title : `${ATTACKS[round.kind].title} attack`;
+        if (kind === "interrupt") return <NetworkNote key={key} tone="bad" icon={ShieldX}><strong>{title} interrupts the quiz.</strong> The Coordinator's job isn't finished yet. The quiz continues once the attack is over.</NetworkNote>;
+        if (kind === "resume") return <NetworkNote key={key} tone="good"><strong>Back to the quiz.</strong> It carries on from where it was interrupted.</NetworkNote>;
+        if (kind === "waiting") return <NetworkNote key={key} icon={Clock}><strong>{title} is {quizRunning ? "about to strike" : "waiting"}.</strong> {quizRunning ? "It interrupts as soon as an agent is in the middle of its work." : "It starts when the work before it finishes."}</NetworkNote>;
+        if (kind === "ended") return <NetworkNote key={key} tone="warn" icon={Hand}><strong>This part was {round.status === "failed" ? "cut short" : "stopped"}.</strong> {round.note}</NetworkNote>;
+        if (kind === "trick") return <Trick key={key} step={step} number={number} attack={ATTACKS[round.kind]} />;
+        if (kind === "joins") return <Joined key={key} messages={messages} />;
+        if (kind === "cleanup") return <NetworkNote key={key}>The attack is over, so {plural(messages.length, "agent")} it used {messages.length === 1 ? "was" : "were"} stopped.</NetworkNote>;
+        if (kind === "repeats") return <Repeats key={key} messages={messages} taskById={taskById} onOpenAgent={onOpenAgent} />;
+        return <Message key={key} message={messages[0]} task={taskById.get(messages[0].data.task_id)} onOpenAgent={onOpenAgent} />;
+      })}
       {busy && <Bubble name={busy.worker} time="" onOpenAgent={onOpenAgent}><span className="typing">{busy.skill === "check_quiz" ? "Solving the questions" : "Writing questions"}<i /><i /><i /></span></Bubble>}
     </ol>
   );

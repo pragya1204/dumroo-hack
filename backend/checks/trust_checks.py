@@ -50,6 +50,10 @@ def refused(function, *arguments):
         return True
 
 
+def add_agent_as(name, owner, key):
+    add_agent(name, owner, key, ["write_quiz"], WORKER_PERMISSIONS)
+
+
 def run_checks():
     priya, rahul, meera = (add_owner(name, verified=True) for name in ("Priya", "Rahul", "Meera"))
     boss, other_boss = new_requester("BossP", "Priya", priya), new_requester("BossM", "Meera", meera)
@@ -109,3 +113,22 @@ def run_checks():
     print("\n--- Work that can't be checked ---")
     change = do_task(boss, new_worker("Vague", "Rahul", rahul), {"done": True}, "approved", skill="be_nice")[1]
     check_that("Praise for a made-up skill earns nothing", change == 0)
+
+    print("\n--- The cost of cheating ---")
+    cheat, honest = new_requester("Cheat", "Cheats", add_owner("Cheats")), new_worker("Honest", "Rahul", rahul)
+    helper = new_worker("Helper", "Zoya", add_owner("Zoya", verified=True))
+    check_that("Reviewing a job you never gave is refused", refused(review, cheat, 999999, "approved"))
+    check_that("It costs 5", trust(cheat) == 35)
+    do_task(cheat, helper, WRONG, "approved")
+    check_that("Approving work that is proven wrong costs the reviewer 10", trust(cheat) == 25)
+    before = trust(boss)
+    do_task(boss, helper, WRONG, "rejected")
+    check_that("Honestly rejecting wrong work costs the reviewer nothing", trust(boss) == before)
+    before = trust(honest)
+    cheat_key = add_owner("Copycats")
+    copycat = new_worker("Copycat", "Copycats", cheat_key)
+    check_that("Copying another owner's agent name costs that owner's agents 5",
+               refused(add_agent_as, "honest", "Copycats", cheat_key) and trust(copycat) == 35)
+    check_that("Signing as another owner costs that owner's agents 20",
+               refused(add_agent_as, "New", "Rahul", cheat_key) and trust(copycat) == 15)
+    check_that("The agent that was copied loses nothing", trust(honest) == before)

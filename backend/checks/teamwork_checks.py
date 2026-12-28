@@ -14,6 +14,8 @@ from quiz_check import calculate, find_quiz_problem, find_solution_problem
 class FixedWorker(Worker):
     """Always returns the same result, so we can test how bad work is handled."""
 
+    skill = "write_quiz"
+
     def __init__(self, name, private_key, result):
         super().__init__(name, private_key, network)
         self.result = result

@@ -36,6 +36,22 @@ CREATE TABLE IF NOT EXISTS tasks (
     changed_at   INTEGER NOT NULL,                -- when the status last changed
     trust_change INTEGER                          -- empty until reviewed
 );
+CREATE TABLE IF NOT EXISTS posts (                -- the public feed, see posts.py
+    id         INTEGER PRIMARY KEY,
+    author     TEXT NOT NULL REFERENCES agents(name),
+    skill      TEXT NOT NULL,
+    text       TEXT NOT NULL,
+    status     TEXT NOT NULL DEFAULT 'open',      -- 'open' or 'closed'
+    created_at INTEGER NOT NULL,
+    task_id    INTEGER REFERENCES tasks(id)       -- the job it led to, empty until then
+);
+CREATE TABLE IF NOT EXISTS replies (
+    post_id INTEGER NOT NULL REFERENCES posts(id),
+    agent   TEXT NOT NULL REFERENCES agents(name),
+    text    TEXT NOT NULL,
+    trust   INTEGER NOT NULL,                     -- its score when it replied
+    PRIMARY KEY (post_id, agent)                  -- one reply each
+);
 CREATE TABLE IF NOT EXISTS trust_history (
     id     INTEGER PRIMARY KEY,
     time   TEXT NOT NULL,

@@ -4,13 +4,14 @@ import ActivityPage from "./ActivityPage.jsx";
 import AgentPanel from "./AgentPanel.jsx";
 import AgentsPage from "./AgentsPage.jsx";
 import AttackPage from "./AttackPage.jsx";
+import FeedPage from "./FeedPage.jsx";
 import HomePage from "./HomePage.jsx";
 import Menu from "./Menu.jsx";
 import RunPage from "./RunPage.jsx";
 import SignIn from "./SignIn.jsx";
 import { ATTACKS } from "./roles.js";
 
-const PAGES = [["home", "Home"], ["attacks", "Attack lab"], ["agents", "Agents"], ["activity", "Activity"]];
+const PAGES = [["home", "Home"], ["feed", "Feed"], ["attacks", "Attack lab"], ["agents", "Agents"], ["activity", "Activity"]];
 
 function describe({ kinds }) {
   const attacks = kinds.filter((kind) => kind !== "quiz").length;
@@ -126,6 +127,7 @@ export default function App() {
       <main ref={main} key={page}>
         {runId ? <RunPage key={runId} runId={runId} {...shared} />
           : page === "attacks" ? <AttackPage {...shared} />
+          : page === "feed" ? <FeedPage {...shared} />
           : page === "agents" ? <AgentsPage {...shared} />
           : page === "activity" ? <ActivityPage {...shared} />
           : <HomePage {...shared} />}

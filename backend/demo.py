@@ -9,7 +9,7 @@ import argparse
 import httpx2
 
 from agents.agent import Refused, working
-from agents.team import create_team
+from agents.team import create_rivals, create_team
 from agents.writer import LEVELS
 from human import NETWORK_URL
 from llm import has_key
@@ -28,7 +28,7 @@ def main():
     network = httpx2.Client(base_url=NETWORK_URL, timeout=30)
     try:
         coordinator, writer, checker = create_team(network, offline)
-        with working(writer, checker):
+        with working(writer, checker, *create_rivals(network, offline)):
             quiz = coordinator.make_quiz(options.topic, options.count, options.level)
     except Refused as error:
         print(f"\nStopped, because the network said: {error}")

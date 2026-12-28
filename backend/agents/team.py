@@ -1,4 +1,4 @@
-"""The three agents used by the demo and the attacks, each with a different owner."""
+"""The three agents that make a quiz, and two rivals that compete for the same jobs."""
 
 from agents.checker import Checker
 from agents.coordinator import Coordinator
@@ -7,6 +7,10 @@ from agents.writer import Writer
 
 
 TEAM = ("Coordinator", "WriterBot", "CheckerBot")
+RIVALS = (
+    ("QuillBot", "Arjun", Writer, "Let me write these. I drop any question that is too easy."),
+    ("ProofBot", "Sara", Checker, "I'll solve them from scratch, without seeing any answers."),
+)
 
 
 def create_team(network, offline, pause=0):
@@ -19,3 +23,15 @@ def create_team(network, offline, pause=0):
     coordinator = Coordinator("Coordinator", coordinator_key, network)
     coordinator.pause = writer.pause = checker.pause = pause
     return coordinator, writer, checker
+
+
+def create_rivals(network, offline, pause=0):
+    """Return the rivals that a human hasn't stopped. They also reply to posts, and the most trusted wins."""
+    rivals = []
+    for name, owner, kind, pitch in RIVALS:
+        key = join_or_return(network, name, owner, [kind.skill], WORKER_PERMISSIONS)
+        if network.get(f"/agents/{name}").json()["status"] == "active":
+            rival = kind(name, key, network, offline)
+            rival.pause, rival.pitch = pause, pitch
+            rivals.append(rival)
+    return rivals

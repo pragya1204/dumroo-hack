@@ -18,14 +18,16 @@ LEVELS = {
 }
 SPARES = 3  # extra questions to ask for, because some won't be good enough
 
-PROMPT = """Write {count} different maths word problems about {topic} for {level} students.
-Use a different idea for each, chosen from: {ideas}.
+PROMPT = """Write {count} different maths word problems for {level} students.
+The topic is "{topic}", and every single problem must clearly be about it.
+Give each problem a different situation. If the topic is a kind of maths, every problem must need that maths.
+Only if it is an everyday topic, use some of these kinds of maths, where they fit it naturally: {ideas}.
 The final answer must depend on every number and every step in the story, with at least {steps} sums in the working.
 For example, this working has enough depth: {example}
 Each problem must have only one possible reading, make sense in real life, and end by asking for one number with its unit.
 Use rupees for money. Don't use pi. The answer must be exact, with at most 2 decimal places.
 Reply with only a JSON list of objects with these keys:
-"question": the word problem
+"question": the word problem, with no hints, formulas or working
 "expression": the full working as one sum, using only numbers, + - * / ** sqrt() and brackets.
 Copy each number exactly as it is in the question, so write 15% as 15 / 100."""
 
@@ -39,6 +41,8 @@ def finish_question(item, fewest_sums):
     """Work out the answer with Python. Return None if the question isn't good enough."""
     try:
         question, expression = item["question"], item["expression"]
+        if re.search(r"\bhint\b|sqrt|\*\*", question, re.IGNORECASE):  # it gives away the working
+            return None
         answer = calculate(expression)
         neat = round(answer, 2)
         is_neat = answer > 0 and abs(answer - neat) < 1e-6
@@ -52,6 +56,9 @@ def finish_question(item, fewest_sums):
 
 
 class Writer(Worker):
+    skill = "write_quiz"
+    pitch = "I can write these. Python works out my answers, so the sums will be right."
+
     def __init__(self, name, private_key, network, offline):
         super().__init__(name, private_key, network)
         self.offline = offline

@@ -7,7 +7,7 @@ import Menu from "./Menu.jsx";
 import Report from "./Report.jsx";
 import StoppedNotice from "./StoppedNotice.jsx";
 import { TrustMoves } from "./Trust.jsx";
-import { ATTACKS, RESULT_MEANING, RESULT_TONE, TEAM, asMaths, useSaved } from "./roles.js";
+import { ATTACKS, RESULT_MEANING, RESULT_TONE, RIVALS, TEAM, asMaths, useSaved } from "./roles.js";
 
 const STATUS = { waiting: "Up next", running: "Live", finished: "Finished", stopped: "Stopped by a human", failed: "Didn't finish" };
 
@@ -68,8 +68,8 @@ function AttackResults({ round }) {
 function Controls({ conversation, rounds, agents, pressAgent, startRun }) {
   const [reason, setReason] = useState("");
   const seen = new Set(rounds.at(-1).messages.flatMap((m) => [m.actor, m.data.worker, m.data.agent]));
-  // The team first, in working order, then any bad agent that is still active.
-  const people = [...TEAM.map((name) => agents.find((a) => a.name === name)).filter(Boolean),
+  // The team first, in working order, then any rival or bad agent that has joined in.
+  const people = [...[...TEAM, ...RIVALS.filter((name) => seen.has(name))].map((name) => agents.find((a) => a.name === name)).filter(Boolean),
     ...agents.filter((a) => a.name.startsWith("EvilBot") && a.status === "active" && seen.has(a.name))];
   const active = people.filter((a) => a.status === "active");
   async function press(list, button) {
@@ -79,7 +79,7 @@ function Controls({ conversation, rounds, agents, pressAgent, startRun }) {
   return (
     <div className="controls" aria-label="Human controls">
       <div className="attack-row">
-        <span>Add an attack</span>
+        <span>Attack now</span>
         {Object.entries(ATTACKS).map(([kind, attack]) => (
           <button key={kind} className="chip" title={attack.plan} onClick={() => startRun({ kind, conversation })}>{attack.title}</button>
         ))}
@@ -120,7 +120,7 @@ export default function RunPage({ runId, agents, startRun, pressAgent, onOpenAge
 
   const { rounds, busy } = chat;
   const [first] = rounds;
-  const latest = rounds.find((round) => round.status === "running") ?? rounds.at(-1);
+  const latest = rounds.findLast((round) => round.status === "running") ?? rounds.find((round) => round.status !== "finished") ?? rounds.at(-1);
   const quizRound = rounds.findLast((round) => round.kind === "quiz");
   const noQuiz = !busy && quizRound?.status === "finished" && !quizRound.report?.quiz;
   const topic = first.title.replace("Maths quiz: ", "");
